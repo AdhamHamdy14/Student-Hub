@@ -100,3 +100,11 @@
 .signup-prompt a:hover {
   text-decoration: underline;
 }
+
+@media (max-width: 768px) {
+  .logo {
+    width: auto;
+    height: 68px;
+  }
+  .password-toggle { min-height: 44px; }
+}
