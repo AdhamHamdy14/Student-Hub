@@ -4,13 +4,14 @@
 {% block body_class %}labs-student{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-student.css') }}">
 <script src="{{ url_for('static', filename='app/js/labs.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
-<div class="lab-container">
-  <div class="lab-workspace">
+<div class="ev-container">
+  <div class="ev-workspace">
     {% include "labs/_student_sidebar.html" %}
 
     <main class="lab-content" aria-labelledby="lab-title">
@@ -26,28 +27,28 @@
         {% endif %}
       {% endwith %}
 
-      <section class="lab-detail-banner">
+      <section class="details-main-card lab-detail-banner">
         <div class="lab-detail-title">
-          <span class="lab-department-tag">{{ lab.department or 'General' }}</span>
-          <h1 id="lab-title">{{ lab.name }}</h1>
-          <p>{{ lab.notes or 'Choose one available slot for this lab. You can reserve only one slot per lab.' }}</p>
+          <span class="event-category-tag">{{ lab.department or 'General' }}</span>
+          <h1 id="lab-title" class="details-title">{{ lab.name }}</h1>
+          <p class="details-organizer">{{ lab.notes or 'Choose one available slot for this lab. You can reserve only one slot per lab.' }}</p>
         </div>
-        <dl class="lab-detail-meta">
-          <div>
-            <dt>Room</dt>
-            <dd>{{ lab.room }}</dd>
+        <dl class="details-info-grid lab-detail-meta">
+          <div class="info-tile">
+            <dt class="tile-label">Room</dt>
+            <dd class="tile-value">{{ lab.room }}</dd>
           </div>
-          <div>
-            <dt>Capacity</dt>
-            <dd>{{ lab.capacity }} seats</dd>
+          <div class="info-tile">
+            <dt class="tile-label">Capacity</dt>
+            <dd class="tile-value">{{ lab.capacity }} seats</dd>
           </div>
-          <div>
-            <dt>Supervisor</dt>
-            <dd>{{ lab.supervisor or 'To be announced' }}</dd>
+          <div class="info-tile">
+            <dt class="tile-label">Supervisor</dt>
+            <dd class="tile-value">{{ lab.supervisor or 'To be announced' }}</dd>
           </div>
-          <div>
-            <dt>Status</dt>
-            <dd>{{ lab.status|title }}</dd>
+          <div class="info-tile">
+            <dt class="tile-label">Status</dt>
+            <dd class="tile-value">{{ lab.status|title }}</dd>
           </div>
         </dl>
       </section>
@@ -61,13 +62,13 @@
               · {{ existing_reservation.slot.start_time.strftime('%H:%M') }}–{{ existing_reservation.slot.end_time.strftime('%H:%M') }}
             </span>
           </div>
-          <span class="status-badge status-reserved">Reserved</span>
+          <span class="status-badge status-registered">Reserved</span>
         </div>
       {% endif %}
 
-      <div class="slot-selection-form">
+      <div class="details-layout slot-selection-form">
         <form
-          class="slot-selection-options"
+          class="details-main-card slot-selection-options"
           method="post"
           action="{{ url_for('labs_pages.submit_lab_booking', lab_id=lab.id) }}"
           id="labReservationForm"
@@ -78,12 +79,36 @@
               <h2>Available Time Slots</h2>
               <p>Select one slot. Other slots are disabled while a reservation is active.</p>
             </div>
+            {% set selected_day = existing_reservation.slot.date.isoformat() if existing_reservation else (slots[0].date.isoformat() if slots else '') %}
             {% if not existing_reservation %}
               <span class="selection-hint">One slot per lab</span>
             {% endif %}
           </div>
 
           {% if slots %}
+            <section class="slot-day-picker" aria-label="Choose a day">
+              <h3 class="slot-day-heading">Choose a day</h3>
+              <div class="slot-day-options" role="group" aria-label="Available days">
+                {% set day_state = namespace(last='') %}
+                {% for slot in slots %}
+                  {% set current_day = slot.date.isoformat() %}
+                  {% if current_day != day_state.last %}
+                    <button
+                      type="button"
+                      class="slot-day-button{% if current_day == selected_day %} is-active{% endif %}"
+                      data-day="{{ current_day }}"
+                      aria-label="{{ slot.date.strftime('%A, %d %B %Y') }}"
+                      aria-pressed="{{ 'true' if current_day == selected_day else 'false' }}"
+                    >
+                      <span class="slot-day-weekday">{{ slot.date.strftime('%a') }}</span>
+                      <span class="slot-day-number">{{ slot.date.strftime('%d') }}</span>
+                      <span class="slot-day-month">{{ slot.date.strftime('%b') }}</span>
+                    </button>
+                    {% set day_state.last = current_day %}
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </section>
             <div class="slot-grid" role="radiogroup" aria-label="Lab time slots">
               {% for slot in slots %}
                 {% set reservation = student_reservations.get(slot.id) %}
@@ -95,12 +120,14 @@
                 {% set is_reserved = reservation is not none %}
                 <label
                   class="slot-card{% if is_reserved %} is-reserved{% elif is_full or lab_unavailable %} is-full{% elif is_low %} is-low{% endif %}"
+                  data-slot-day="{{ slot.date.isoformat() }}"
                 >
                   <input
                     type="radio"
                     name="slot_id"
                     value="{{ slot.id }}"
                     data-date="{{ slot.date.strftime('%a, %d %b %Y') }}"
+                    data-day="{{ slot.date.isoformat() }}"
                     data-time="{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}"
                     data-seats="{{ seats_left }}"
                     {% if is_reserved %}checked{% endif %}
@@ -110,13 +137,13 @@
                   <span class="slot-card-top">
                     <span class="slot-date">{{ slot.date.strftime('%a, %d %b %Y') }}</span>
                     {% if is_reserved %}
-                      <span class="status-badge status-reserved">Reserved</span>
+                      <span class="status-badge status-registered">Reserved</span>
                     {% elif is_full %}
-                      <span class="status-badge status-unavailable">Full</span>
+                      <span class="status-badge status-closed">Full</span>
                     {% elif lab_unavailable %}
-                      <span class="status-badge status-unavailable">Unavailable</span>
+                      <span class="status-badge status-closed">Unavailable</span>
                     {% elif is_low %}
-                      <span class="status-badge status-low">Low seats</span>
+                      <span class="status-badge status-spots-left">Low seats</span>
                     {% else %}
                       <span class="status-badge status-open">Available</span>
                     {% endif %}
@@ -139,13 +166,13 @@
             </div>
           {% else %}
             <div class="empty-state-card">
-              <h2>No upcoming slots are available</h2>
+              <h3>No upcoming slots are available</h3>
               <p>Check back when the lab supervisor adds a new schedule.</p>
             </div>
           {% endif %}
         </form>
 
-        <aside class="reservation-summary" aria-labelledby="summary-title">
+        <aside class="details-sidebar-card reservation-summary" aria-labelledby="summary-title">
           <div>
             <h2 id="summary-title">Your reservation</h2>
             {% if existing_reservation %}
@@ -168,10 +195,10 @@
               data-confirm="Cancel your reservation for {{ lab.name }}?"
             >
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn-lab-danger">Cancel Reservation</button>
+              <button type="submit" class="btn-event-cancel btn-full">Cancel Reservation</button>
             </form>
           {% else %}
-            <button type="submit" class="btn-lab-primary" id="reserveSlotButton" form="labReservationForm" disabled>Reserve Slot</button>
+            <button type="submit" class="btn-event-primary btn-full" id="reserveSlotButton" form="labReservationForm" disabled>Reserve Slot</button>
           {% endif %}
         </aside>
       </div>

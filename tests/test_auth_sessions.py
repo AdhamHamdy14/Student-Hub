@@ -1149,7 +1149,16 @@ class AuthenticationSessionTests(unittest.TestCase):
                 capacity=20,
                 is_active=True,
             )
-            db.session.add(slot)
+            second_day_slot = LabSlot(
+                id=2,
+                lab_id=lab.id,
+                date=date.today() + timedelta(days=2),
+                start_time=time_of_day(13, 0),
+                end_time=time_of_day(15, 0),
+                capacity=20,
+                is_active=True,
+            )
+            db.session.add_all([slot, second_day_slot])
             db.session.commit()
 
         client = app.test_client()
@@ -1162,6 +1171,9 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b"10:00", booking_page.data)
         self.assertIn(b"Available Time Slots", booking_page.data)
         self.assertIn(b"slot-card", booking_page.data)
+        self.assertEqual(booking_page.data.count(b'class="slot-day-button'), 2)
+        self.assertEqual(booking_page.data.count(b'data-slot-day='), 2)
+        self.assertIn(b'aria-pressed="true"', booking_page.data)
 
         reserve_response = client.post(
             "/labs/1/book",

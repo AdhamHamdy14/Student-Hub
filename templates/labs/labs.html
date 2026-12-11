@@ -120,11 +120,11 @@
                   <span class="event-category-tag">{{ lab.department or 'General' }}</span>
                   <div class="badge-cluster">
                     {% if item.reservation %}
-                      <span class="status-badge status-reserved">Reserved ✓</span>
+                      <span class="status-badge status-registered">Reserved ✓</span>
                     {% elif not item.is_available %}
-                      <span class="status-badge status-unavailable">Unavailable</span>
+                      <span class="status-badge status-closed">Unavailable</span>
                     {% elif item.available_slot_count <= 2 %}
-                      <span class="status-badge status-low">Limited slots</span>
+                      <span class="status-badge status-spots-left">Limited slots</span>
                     {% else %}
                       <span class="status-badge status-open">Open</span>
                     {% endif %}
@@ -176,10 +176,10 @@
       {% else %}
         <div class="empty-state-card">
           {% if active_view != 'all' or active_department or search_query %}
-            <h2>No labs match your filters</h2>
+            <h3>No labs match your filters</h3>
             <p>Try another view or department from the left sidebar.</p>
           {% else %}
-            <h2>No labs are available yet</h2>
+            <h3>No labs are available yet</h3>
             <p>Check back when a lab schedule has been published.</p>
           {% endif %}
         </div>

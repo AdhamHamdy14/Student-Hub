@@ -4,438 +4,54 @@ body.labs-student {
   --lab-ink: #111827;
   --lab-muted: #6b7280;
   --lab-line: #e5e7eb;
-  --lab-bg: #f5f6f8;
-}
-
-.lab-container {
-  width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 22px 24px 48px;
-}
-
-.lab-workspace {
-  display: grid;
-  grid-template-columns: 265px minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
-}
-
-.lab-sidebar {
-  position: sticky;
-  top: 20px;
-  padding: 22px 16px;
-  background: #fff;
-  border: 1px solid var(--lab-line);
-  border-radius: 16px;
-}
-
-.lab-sidebar-top,
-.sidebar-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.lab-sidebar-top {
-  gap: 24px;
-}
-
-.sidebar-group {
-  gap: 4px;
-}
-
-.sidebar-heading {
-  margin-bottom: 4px;
-  padding: 0 12px;
-  color: #9ca3af;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.sidebar-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 10px;
-  color: #4b5563;
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.sidebar-item:hover {
-  color: #111827;
-  background: #f9fafb;
-}
-
-.sidebar-item.active {
-  color: #1d4ed8;
-  background: #eff6ff;
-  font-weight: 600;
-}
-
-.sidebar-item-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sidebar-count {
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: #6b7280;
-  background: #f3f4f6;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.sidebar-item.active .sidebar-count {
-  color: #1d4ed8;
-  background: #dbeafe;
 }
 
 .lab-content {
   min-width: 0;
 }
 
-.lab-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-}
-
-.lab-header h1,
-.lab-detail-title h1 {
-  margin: 0 0 6px;
-  color: var(--lab-ink);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.lab-header p,
-.lab-detail-title p {
-  margin: 6px 0 0;
-  color: var(--lab-muted);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.lab-search-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 330px;
-  max-width: 100%;
-  height: 42px;
-  padding: 0 14px;
-  background: #fff;
-  border: 1px solid var(--lab-line);
-  border-radius: 12px;
-}
-
-.lab-search-box:focus-within {
-  border-color: var(--lab-primary);
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
-}
-
-.lab-search-input {
-  width: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--lab-ink);
-  font-size: 14px;
-}
-
-.labs-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.lab-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-  min-width: 0;
-  padding: 20px;
-  background: #fff;
-  border: 1px solid var(--lab-line);
-  border-radius: 16px;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.lab-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(17, 24, 39, 0.06);
-}
-
 .event-card.is-unavailable {
-  background: #fafafa;
+  background-color: #fafafa;
 }
 
 .event-card.is-reserved {
   border-color: #bfdbfe;
 }
 
-.lab-badges,
-.badge-cluster,
-.lab-card-footer,
-.slot-card-top,
-.reservation-notice,
-.slot-section-heading {
-  display: flex;
-  align-items: center;
-}
-
-.lab-badges {
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-
-.badge-cluster {
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.lab-department-tag {
-  padding: 4px 10px;
-  border-radius: 8px;
-  color: #1d4ed8;
-  background: #eff6ff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.status-badge {
-  padding: 4px 11px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.status-open {
-  color: #15803d;
-  background: #dcfce7;
-}
-
-.status-low {
-  color: #b45309;
-  background: #fef3c7;
-}
-
-.status-reserved {
-  color: #1d4ed8;
-  background: #dbeafe;
-}
-
-.status-unavailable {
-  color: #6b7280;
-  background: #f3f4f6;
-}
-
-.lab-card-title {
-  margin: 0 0 5px;
-  color: var(--lab-ink);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.lab-card-subtitle {
-  margin: 0 0 14px;
-  color: var(--lab-muted);
-  font-size: 13px;
-}
-
-.lab-card-title a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.lab-card-title a:hover {
-  color: var(--lab-primary);
-}
-
-.lab-meta-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid #f3f4f6;
-}
-
-.lab-meta-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #374151;
-  font-size: 13px;
-}
-
-.meta-icon,
-.btn-icon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: #6b7280;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-}
-
-.btn-icon {
-  width: 14px;
-  height: 14px;
-}
-
-.lab-directory-card .event-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid #f3f4f6;
-  flex-wrap: wrap;
-}
-
-.lab-directory-card .event-card-footer .event-capacity {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1.2;
-}
-
-.lab-directory-card .event-card-footer .btn-event-secondary {
-  padding: 8px 12px;
-  color: #374151;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-}
-
-.lab-directory-card .event-card-footer .btn-event-secondary:hover {
-  background: #f9fafb;
-}
-
-.btn-lab-primary,
-.btn-lab-danger,
-.btn-lab-disabled {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 8px 13px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.btn-lab-primary {
-  color: #fff;
-  background: var(--lab-primary);
-  cursor: pointer;
-}
-
-.btn-lab-primary:hover {
-  background: var(--lab-primary-dark);
-}
-
-.btn-lab-primary:disabled,
-.btn-lab-disabled {
-  color: #9ca3af;
-  background: #f3f4f6;
-  border-color: #e5e7eb;
-  cursor: not-allowed;
-}
-
-.btn-lab-danger {
-  color: #b91c1c;
-  background: #fef2f2;
-  border-color: #fecaca;
-  cursor: pointer;
-}
-
-.btn-lab-danger:hover {
-  background: #fee2e2;
-  border-color: #fca5a5;
-}
-
-.back-link {
-  display: inline-block;
-  margin-bottom: 18px;
-  color: var(--lab-primary);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.back-link:hover {
-  text-decoration: underline;
-}
-
 .lab-detail-banner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 0.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
   gap: 24px;
-  padding: 24px;
-  background: #fff;
-  border: 1px solid var(--lab-line);
-  border-radius: 16px;
+  align-items: start;
 }
 
-.lab-detail-title .lab-department-tag {
+.lab-detail-title .event-category-tag {
   display: inline-block;
   margin-bottom: 12px;
 }
 
 .lab-detail-meta {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  align-content: start;
   margin: 0;
 }
 
-.lab-detail-meta div {
-  padding: 12px;
-  background: #f9fafb;
-  border-radius: 10px;
+.lab-detail-meta .info-tile,
+.confirmation-details .info-tile {
+  flex-direction: column;
+  gap: 0;
 }
 
-.lab-detail-meta dt {
-  color: var(--lab-muted);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.lab-detail-meta dd {
-  margin: 4px 0 0;
-  color: var(--lab-ink);
-  font-size: 13px;
-  font-weight: 600;
+.lab-detail-meta dd,
+.confirmation-details dd {
+  margin: 2px 0 0;
+  text-align: left;
 }
 
 .reservation-notice {
+  display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
   margin-top: 18px;
   padding: 14px 16px;
@@ -455,16 +71,12 @@ body.labs-student {
   font-size: 14px;
 }
 
-.reservation-notice span {
+.reservation-notice div span {
   color: #374151;
   font-size: 13px;
 }
 
 .slot-selection-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 286px;
-  gap: 22px;
-  align-items: start;
   margin-top: 24px;
 }
 
@@ -473,8 +85,9 @@ body.labs-student {
 }
 
 .slot-section-heading {
-  grid-column: 1 / -1;
+  display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--lab-line);
@@ -504,6 +117,77 @@ body.labs-student {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.slot-day-picker {
+  margin: 18px 0 16px;
+}
+
+.slot-day-heading {
+  margin: 0 0 10px;
+  color: var(--lab-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.slot-day-options {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+}
+
+.slot-day-button {
+  display: flex;
+  flex: 0 0 82px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 88px;
+  padding: 9px;
+  color: #374151;
+  background: #fff;
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.slot-day-button:hover {
+  border-color: #93c5fd;
+}
+
+.slot-day-button:focus-visible {
+  outline: 2px solid var(--lab-primary);
+  outline-offset: 2px;
+}
+
+.slot-day-button.is-active {
+  color: var(--lab-primary);
+  background: #eff6ff;
+  border-color: var(--lab-primary);
+}
+
+.slot-day-weekday,
+.slot-day-month {
+  color: var(--lab-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.slot-day-number {
+  color: var(--lab-ink);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.slot-day-button.is-active .slot-day-weekday,
+.slot-day-button.is-active .slot-day-month,
+.slot-day-button.is-active .slot-day-number {
+  color: var(--lab-primary);
 }
 
 .slot-grid {
@@ -560,7 +244,9 @@ body.labs-student {
 }
 
 .slot-card-top {
+  display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -607,10 +293,6 @@ body.labs-student {
 .reservation-summary {
   position: sticky;
   top: 20px;
-  padding: 18px;
-  background: #fff;
-  border: 1px solid var(--lab-line);
-  border-radius: 14px;
 }
 
 .reservation-summary dl {
@@ -637,32 +319,7 @@ body.labs-student {
   text-align: right;
 }
 
-.reservation-summary .btn-lab-primary,
-.reservation-summary .btn-lab-danger {
-  width: 100%;
-  min-height: 44px;
-}
-
 .reservation-summary form {
-  margin: 0;
-}
-
-.empty-state-card {
-  padding: 48px 24px;
-  color: var(--lab-muted);
-  text-align: center;
-  background: #fff;
-  border: 1px dashed #d1d5db;
-  border-radius: 16px;
-}
-
-.empty-state-card h2 {
-  margin: 0 0 6px;
-  color: var(--lab-ink);
-  font-size: 18px;
-}
-
-.empty-state-card p {
   margin: 0;
 }
 
@@ -672,14 +329,8 @@ body.labs-student {
 }
 
 .booking-card {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 18px 20px;
-  background: #fff;
-  border: 1px solid var(--lab-line);
-  border-radius: 16px;
+  flex-direction: row;
 }
 
 .booking-card-heading {
@@ -693,6 +344,7 @@ body.labs-student {
   margin: 0;
   color: var(--lab-ink);
   font-size: 17px;
+  font-weight: 700;
 }
 
 .booking-card-info p {
@@ -708,95 +360,17 @@ body.labs-student {
   flex-shrink: 0;
 }
 
-.booking-card-actions form {
-  margin: 0;
-}
-
-.confirmation-content {
-  display: flex;
-  justify-content: center;
-}
-
-.confirmation-card {
-  width: min(100%, 520px);
-  padding: 28px;
-  background: #fff;
-  border: 1px solid var(--lab-line);
-  border-radius: 16px;
-}
-
-.confirmation-heading {
-  text-align: center;
-}
-
-.confirmation-check {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  margin: 0 auto 12px;
-  border-radius: 50%;
-  color: #15803d;
-  background: #dcfce7;
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.confirmation-heading h1 {
-  margin: 0;
-  color: var(--lab-ink);
-  font-size: 24px;
-}
-
-.confirmation-heading p {
-  margin: 6px 0 0;
-  color: var(--lab-muted);
-  font-size: 14px;
-}
-
-.confirmation-details {
-  display: grid;
-  gap: 10px;
-  margin: 20px 0;
-  padding: 16px;
-  background: #f9fafb;
-  border-radius: 12px;
-  font-size: 13px;
-}
-
-.confirmation-details div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.confirmation-details dt {
-  color: var(--lab-muted);
-}
-
-.confirmation-details dd {
-  margin: 0;
-  color: var(--lab-ink);
-  font-weight: 600;
-  text-align: right;
-}
-
-.confirmation-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.confirmation-actions form,
-.confirmation-actions button {
-  width: 100%;
-}
-
+.booking-card-actions form,
 .confirmation-actions form {
   margin: 0;
 }
 
+.confirmation-details {
+  margin: 20px 0;
+}
+
 .confirmation-back {
+  display: block;
   margin: 16px 0 0;
   text-align: center;
 }
@@ -838,47 +412,9 @@ body.labs-student {
   border: 0;
 }
 
-@media (max-width: 1150px) {
-  .labs-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
+@media (max-width: 900px) {
   .lab-detail-banner {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 900px) {
-  .lab-container {
-    padding: 18px 16px 36px;
-  }
-
-  .lab-workspace {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-
-  .lab-sidebar {
-    position: static;
-  }
-
-  .lab-sidebar-top {
-    gap: 16px;
-  }
-
-  .sidebar-heading,
-  .lab-header h1,
-  .lab-detail-title h1 {
-    font-size: 26px;
-  }
-
-  .slot-grid,
-  .slot-selection-form {
-    grid-template-columns: 1fr;
-  }
-
-  .slot-section-heading {
-    grid-column: auto;
   }
 
   .reservation-summary {
@@ -887,18 +423,7 @@ body.labs-student {
 }
 
 @media (max-width: 640px) {
-  .labs-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .lab-card,
-  .lab-detail-banner,
-  .slot-card,
-  .reservation-summary {
-    padding: 16px;
-  }
-
-  .lab-detail-meta {
+  .slot-grid {
     grid-template-columns: 1fr;
   }
 
@@ -908,30 +433,26 @@ body.labs-student {
     flex-direction: column;
   }
 
-  .booking-card,
-  .booking-card-actions,
-  .confirmation-actions {
+  .booking-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .booking-card-actions {
     align-items: stretch;
     flex-direction: column;
   }
 
   .booking-card-actions form,
-  .booking-card-actions a,
-  .booking-card-actions button {
+  .booking-card-actions a {
     width: 100%;
   }
 
-  .confirmation-actions {
-    grid-template-columns: 1fr;
+  .confirmation-actions > * {
+    width: 100%;
   }
 
-  .lab-card-footer {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .btn-lab-primary,
-  .btn-lab-disabled {
+  .confirmation-actions form button {
     width: 100%;
   }
 }
