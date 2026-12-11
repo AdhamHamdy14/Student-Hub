@@ -1120,6 +1120,153 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertNotIn(b"Manage lab", labs_page.data)
         self.assertNotIn(b"+ Add lab", labs_page.data)
 
+    def test_student_can_reserve_and_cancel_lab_slot(self):
+        with app.app_context():
+            lab = Lab(
+                id=1,
+                name="CSE Lab",
+                department="CSE",
+                capacity=20,
+                room="101",
+                status="available",
+            )
+            db.session.add(lab)
+            db.session.flush()
+            slot = LabSlot(
+                id=1,
+                lab_id=lab.id,
+                date=date.today() + timedelta(days=1),
+                start_time=time_of_day(10, 0),
+                end_time=time_of_day(12, 0),
+                capacity=20,
+                is_active=True,
+            )
+            db.session.add(slot)
+            db.session.commit()
+
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, "/labs")
+
+        reserve_response = client.post(
+            "/labs/1/slots/1/reserve",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(reserve_response.status_code, 302)
+        with app.app_context():
+            reservation = LabReservation.query.filter_by(
+                profile_id=1,
+                slot_id=1,
+            ).one()
+            self.assertEqual(reservation.status, "confirmed")
+
+        labs_page = client.get("/labs")
+        self.assertIn(b"Reserved", labs_page.data)
+
+        cancel_response = client.post(
+            "/labs/1/slots/1/cancel",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(cancel_response.status_code, 302)
+        with app.app_context():
+            reservation = LabReservation.query.filter_by(
+                profile_id=1,
+                slot_id=1,
+            ).one()
+            self.assertEqual(reservation.status, "cancelled")
+
+    def test_lab_slot_reservation_rejects_full_and_overlapping_slots(self):
+        with app.app_context():
+            lab = Lab(
+                id=1,
+                name="CSE Lab",
+                department="CSE",
+                capacity=20,
+                room="101",
+                status="available",
+            )
+            db.session.add(lab)
+            db.session.flush()
+            first_slot = LabSlot(
+                id=1,
+                lab_id=lab.id,
+                date=date.today() + timedelta(days=1),
+                start_time=time_of_day(10, 0),
+                end_time=time_of_day(12, 0),
+                capacity=1,
+                is_active=True,
+            )
+            second_slot = LabSlot(
+                id=2,
+                lab_id=lab.id,
+                date=date.today() + timedelta(days=1),
+                start_time=time_of_day(11, 0),
+                end_time=time_of_day(13, 0),
+                capacity=20,
+                is_active=True,
+            )
+            db.session.add_all([first_slot, second_slot])
+            db.session.flush()
+            db.session.add(
+                LabReservation(
+                    profile_id=1,
+                    slot_id=first_slot.id,
+                    status="confirmed",
+                )
+            )
+            db.session.commit()
+
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, "/labs")
+
+        overlap_response = client.post(
+            "/labs/1/slots/2/reserve",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(overlap_response.status_code, 302)
+        with app.app_context():
+            overlap = LabReservation.query.filter_by(
+                profile_id=1,
+                slot_id=2,
+            ).first()
+            self.assertIsNone(overlap)
+
+        with app.app_context():
+            existing = LabReservation.query.filter_by(
+                profile_id=1,
+                slot_id=1,
+            ).one()
+            existing.status = "cancelled"
+            db.session.commit()
+            other_profile = Profile(
+                name="Other Student",
+                primary_email="other.student@example.com",
+                password_hash=generate_password_hash("password123"),
+                department="CSE",
+            )
+            db.session.add(other_profile)
+            db.session.flush()
+            db.session.add(
+                LabReservation(
+                    profile_id=other_profile.id,
+                    slot_id=1,
+                    status="confirmed",
+                )
+            )
+            db.session.commit()
+
+        full_response = client.post(
+            "/labs/1/slots/1/reserve",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(full_response.status_code, 302)
+        with app.app_context():
+            reservations = LabReservation.query.filter_by(slot_id=1).filter(
+                LabReservation.status != "cancelled"
+            ).all()
+            self.assertEqual(len(reservations), 1)
+
     def test_student_events_page_places_search_with_filters(self):
         client = app.test_client()
         self.login(client)

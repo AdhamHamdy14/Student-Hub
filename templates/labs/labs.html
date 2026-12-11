@@ -41,7 +41,7 @@
 
   <section class="lab-grid" id="lab-grid" aria-label="Labs">
     {% for lab in labs %}
-      {% set active_slots = lab.slots|selectattr('is_active')|list|length %}
+      {% set active_slots = student_slots.get(lab.id, []) %}
       <article
         class="lab-card"
         data-status="{{ lab.status|lower }}"
@@ -56,7 +56,41 @@
           >{{ lab.status|title }}</span>
         </header>
         <p>{{ lab.department or "Unassigned" }} &middot; {{ lab.room }}</p>
-        <p>Capacity {{ lab.capacity }} &middot; {{ active_slots }} scheduled slots</p>
+        <p>Capacity {{ lab.capacity }} &middot; {{ active_slots|length }} available scheduled slots</p>
+        {% if lab.status == 'available' and active_slots %}
+          <div class="student-slot-list" aria-label="Available slots for {{ lab.name }}">
+            {% for slot in active_slots %}
+              {% set reserved = student_reservations.get(slot.id) %}
+              {% set booked = slot_counts.get(slot.id, 0) %}
+              {% set remaining = slot.capacity - booked %}
+              <div class="student-slot-row">
+                <div class="student-slot-time">
+                  <strong>{{ slot.date.strftime('%a, %d %b') }}</strong>
+                  <span>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</span>
+                </div>
+                <div class="student-slot-actions">
+                  {% if reserved %}
+                    <span class="slot-remaining is-reserved">Reserved</span>
+                    <form method="post" action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=lab.id, slot_id=slot.id) }}" class="js-confirm-form" data-confirm="Cancel your reservation for {{ lab.name }}?">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-outline">Cancel</button>
+                    </form>
+                  {% elif remaining > 0 %}
+                    <span class="slot-remaining">{{ remaining }} seat{% if remaining != 1 %}s{% endif %} left</span>
+                    <form method="post" action="{{ url_for('labs_pages.reserve_slot', lab_id=lab.id, slot_id=slot.id) }}">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-primary">Reserve</button>
+                    </form>
+                  {% else %}
+                    <span class="slot-remaining is-full">Full</span>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="read-only">No upcoming slots are available.</p>
+        {% endif %}
       </article>
     {% else %}
       <p class="empty-state">No labs are available.</p>

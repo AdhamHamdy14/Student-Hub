@@ -1,8 +1,9 @@
-from datetime import date, time
+from datetime import date, datetime, time
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from sqlalchemy.exc import IntegrityError
 
-from models import Lab, LabReservation, LabSlot, db
+from models import Lab, LabReservation, LabSlot, Profile, db
 from services.csrf import csrf_protect
 from services.roles import (
     ADMIN_ROLE,
@@ -77,6 +78,29 @@ def _active_reservation_count(slot):
     ).count()
 
 
+def _slot_reservation_for(slot, profile_id):
+    return LabReservation.query.filter(
+        LabReservation.slot_id == slot.id,
+        LabReservation.profile_id == profile_id,
+        LabReservation.status != "cancelled",
+    ).first()
+
+
+def _slot_is_bookable(slot, lab):
+    if lab.status != "available" or not slot.is_active:
+        return False
+    slot_end = datetime.combine(slot.date, slot.end_time)
+    return slot.date >= date.today() and slot_end >= datetime.now()
+
+
+def _slots_overlap(first, second):
+    return (
+        first.date == second.date
+        and first.start_time < second.end_time
+        and second.start_time < first.end_time
+    )
+
+
 @labs_pages.get("/labs")
 def labs():
     role = g.current_user.role
@@ -89,12 +113,40 @@ def labs():
             manager_department=manager_department,
         )
 
+    student_reservations = {
+        reservation.slot_id: reservation
+        for reservation in LabReservation.query.filter(
+            LabReservation.profile_id == g.current_user.id,
+            LabReservation.status != "cancelled",
+        ).all()
+    }
+    slot_counts = {}
+    for slot in LabSlot.query.filter(LabSlot.is_active.is_(True)).all():
+        slot_counts[slot.id] = _active_reservation_count(slot)
+    student_slots = {}
+    now = datetime.now()
+    for lab in labs_list:
+        student_slots[lab.id] = [
+            slot
+            for slot in LabSlot.query.filter_by(lab_id=lab.id, is_active=True).order_by(
+                LabSlot.date.asc(),
+                LabSlot.start_time.asc(),
+            ).all()
+            if lab.status == "available"
+            and datetime.combine(slot.date, slot.end_time) >= now
+        ]
+
     return render_template(
         "labs.html",
         labs=labs_list,
         departments=TA_DEPARTMENTS,
         manager_department=manager_department,
         can_create_lab=False,
+        student_reservations=student_reservations,
+        slot_counts=slot_counts,
+        today=date.today(),
+        now=datetime.now(),
+        student_slots=student_slots,
     )
 
 
@@ -304,3 +356,85 @@ def toggle_slot(lab_id, slot_id):
     return redirect(
         url_for("labs_pages.lab_saved", lab_id=lab.id, slot_id=slot.id)
     )
+
+
+@labs_pages.post("/labs/<int:lab_id>/slots/<int:slot_id>/reserve")
+@csrf_protect
+def reserve_slot(lab_id, slot_id):
+    if g.current_user.role == ADMIN_ROLE or ta_department_for_role(g.current_user.role):
+        abort(403)
+
+    lab = db.get_or_404(Lab, lab_id)
+    slot = (
+        LabSlot.query.filter_by(id=slot_id, lab_id=lab.id)
+        .with_for_update()
+        .first_or_404()
+    )
+    db.session.query(Profile).filter_by(id=g.current_user.id).with_for_update().first()
+
+    if not _slot_is_bookable(slot, lab):
+        flash("This lab slot is unavailable or has already ended.", "error")
+        return redirect(url_for("labs_pages.labs"))
+
+    existing = _slot_reservation_for(slot, g.current_user.id)
+    if existing:
+        flash("You have already reserved this lab slot.", "success")
+        return redirect(url_for("labs_pages.labs"))
+
+    active_count = _active_reservation_count(slot)
+    if active_count >= slot.capacity:
+        flash("This lab slot is full.", "error")
+        return redirect(url_for("labs_pages.labs"))
+
+    active_reservations = (
+        LabReservation.query.filter(
+            LabReservation.profile_id == g.current_user.id,
+            LabReservation.status != "cancelled",
+        )
+        .all()
+    )
+    active_slot_ids = [reservation.slot_id for reservation in active_reservations]
+    if active_slot_ids:
+        other_slots = LabSlot.query.filter(LabSlot.id.in_(active_slot_ids)).all()
+        if any(_slots_overlap(slot, other_slot) for other_slot in other_slots):
+            flash("You already have a reservation that overlaps this time.", "error")
+            return redirect(url_for("labs_pages.labs"))
+
+    try:
+        db.session.add(
+            LabReservation(
+                profile_id=g.current_user.id,
+                slot_id=slot.id,
+                status="confirmed",
+            )
+        )
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        current_app.logger.exception("Unable to reserve lab slot.")
+        flash("Unable to reserve this slot. Please try again.", "error")
+        return redirect(url_for("labs_pages.labs"))
+
+    flash("Lab slot reserved.", "success")
+    return redirect(url_for("labs_pages.labs"))
+
+
+@labs_pages.post("/labs/<int:lab_id>/slots/<int:slot_id>/cancel")
+@csrf_protect
+def cancel_slot_reservation(lab_id, slot_id):
+    lab = db.get_or_404(Lab, lab_id)
+    slot = LabSlot.query.filter_by(id=slot_id, lab_id=lab.id).first_or_404()
+    reservation = _slot_reservation_for(slot, g.current_user.id)
+
+    if not reservation:
+        flash("No active reservation was found for this slot.", "error")
+        return redirect(url_for("labs_pages.labs"))
+
+    if datetime.combine(slot.date, slot.end_time) < datetime.now():
+        flash("A reservation cannot be cancelled after the slot has ended.", "error")
+        return redirect(url_for("labs_pages.labs"))
+
+    reservation.status = "cancelled"
+    db.session.commit()
+    flash("Lab reservation cancelled.", "success")
+    return redirect(url_for("labs_pages.labs"))

@@ -226,6 +226,68 @@ body.labs-admin .page {
   line-height: 18px;
 }
 
+.lab-admin-page .student-slot-list {
+  margin-top: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.lab-admin-page .student-slot-row {
+  padding-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--lab-line);
+}
+
+.lab-admin-page .student-slot-time {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--lab-muted);
+}
+
+.lab-admin-page .student-slot-time strong {
+  color: var(--lab-ink);
+  font-size: 13px;
+}
+
+.lab-admin-page .student-slot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lab-admin-page .student-slot-actions form {
+  margin: 0;
+}
+
+.lab-admin-page .student-slot-actions .btn {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.lab-admin-page .slot-remaining {
+  color: #137547;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lab-admin-page .slot-remaining.is-reserved {
+  color: var(--lab-primary);
+}
+
+.lab-admin-page .slot-remaining.is-full {
+  color: #9a3412;
+}
+
 .lab-admin-page .lab-card .btn {
   min-height: 44px;
   margin-top: auto;
@@ -689,6 +751,14 @@ body.labs-admin .page {
   .lab-admin-page .lab-grid,
   .lab-admin-page .lab-form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .lab-admin-page .student-slot-row {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-admin-page .student-slot-actions {
+    justify-content: space-between;
   }
 
   .lab-admin-page .slot-cols {
