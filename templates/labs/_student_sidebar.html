@@ -1,0 +1,23 @@
+<aside class="lab-sidebar" aria-label="Lab reservation">
+  <div class="lab-sidebar-top">
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Lab reservation</div>
+      <a
+        href="{{ url_for('labs_pages.labs') }}"
+        class="sidebar-item{% if sidebar_current == 'labs' %} active{% endif %}"
+        {% if sidebar_current == 'labs' %}aria-current="page"{% endif %}
+      >
+        <span class="sidebar-item-left"><span aria-hidden="true">🧪</span><span>Labs</span></span>
+        <span class="sidebar-count">{{ sidebar_lab_count }}</span>
+      </a>
+      <a
+        href="{{ url_for('labs_pages.my_lab_bookings') }}"
+        class="sidebar-item{% if sidebar_current == 'bookings' %} active{% endif %}"
+        {% if sidebar_current == 'bookings' %}aria-current="page"{% endif %}
+      >
+        <span class="sidebar-item-left"><span aria-hidden="true">📅</span><span>My bookings</span></span>
+        <span class="sidebar-count">{{ sidebar_booking_count }}</span>
+      </a>
+    </div>
+  </div>
+</aside>

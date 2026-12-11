@@ -1116,7 +1116,8 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b"lab-filters", labs_page.data)
         self.assertIn(b"lab-grid", labs_page.data)
         self.assertIn(b"CSE Lab", labs_page.data)
-        self.assertIn(b"labs-admin.css", labs_page.data)
+        self.assertIn(b"labs-student.css", labs_page.data)
+        self.assertNotIn(b"Your upcoming bookings", labs_page.data)
         self.assertNotIn(b"Manage lab", labs_page.data)
         self.assertNotIn(b"+ Add lab", labs_page.data)
 
@@ -1146,13 +1147,22 @@ class AuthenticationSessionTests(unittest.TestCase):
 
         client = app.test_client()
         self.login(client)
-        csrf = self.csrf_token(client, "/labs")
+        csrf = self.csrf_token(client, "/labs/1/book")
+        booking_page = client.get("/labs/1/book")
+
+        self.assertEqual(booking_page.status_code, 200)
+        self.assertIn(b"Your reservation", booking_page.data)
+        self.assertIn(b"10:00", booking_page.data)
 
         reserve_response = client.post(
-            "/labs/1/slots/1/reserve",
-            data={"_csrf_token": csrf},
+            "/labs/1/book",
+            data={"_csrf_token": csrf, "slot_id": "1"},
         )
         self.assertEqual(reserve_response.status_code, 302)
+        self.assertIn("/labs/reservations/", reserve_response.location)
+        confirmed_page = client.get(reserve_response.location)
+        self.assertEqual(confirmed_page.status_code, 200)
+        self.assertIn(b"You're booked", confirmed_page.data)
         with app.app_context():
             reservation = LabReservation.query.filter_by(
                 profile_id=1,
@@ -1161,7 +1171,11 @@ class AuthenticationSessionTests(unittest.TestCase):
             self.assertEqual(reservation.status, "confirmed")
 
         labs_page = client.get("/labs")
-        self.assertIn(b"Reserved", labs_page.data)
+        self.assertNotIn(b"Your upcoming bookings", labs_page.data)
+        bookings_page = client.get("/labs/bookings")
+        self.assertEqual(bookings_page.status_code, 200)
+        self.assertIn(b'id="bookings-title">My bookings', bookings_page.data)
+        self.assertIn(b"CSE Lab", bookings_page.data)
 
         cancel_response = client.post(
             "/labs/1/slots/1/cancel",
@@ -1218,7 +1232,7 @@ class AuthenticationSessionTests(unittest.TestCase):
 
         client = app.test_client()
         self.login(client)
-        csrf = self.csrf_token(client, "/labs")
+        csrf = self.csrf_token(client, "/labs/1/book")
 
         overlap_response = client.post(
             "/labs/1/slots/2/reserve",

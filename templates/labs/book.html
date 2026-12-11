@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}{{ lab.name }} - Reserve a lab{% endblock %}
+{% block body_class %}labs-student{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-student.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lab-shell">
+  {% include "labs/_student_sidebar.html" %}
+  <section class="lab-content" aria-labelledby="lab-title">
+    <div class="lab-inner">
+      <header class="booking-heading">
+        <a class="lab-back-link" href="{{ url_for('labs_pages.labs') }}">Back to labs</a>
+        <h1 id="lab-title">{{ lab.name }}</h1>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="lab-flash-list" role="status">
+            {% for category, message in messages %}
+              <p class="lab-flash {{ category }}">{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% set selected = namespace(slot=none) %}
+      {% for slot in slots %}
+        {% if selected.slot is none and slot_counts.get(slot.id, 0) < slot.capacity and not student_reservations.get(slot.id) %}
+          {% set selected.slot = slot %}
+        {% endif %}
+      {% endfor %}
+      <form class="booking-layout" method="post" action="{{ url_for('labs_pages.submit_lab_booking', lab_id=lab.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="booking-options">
+          <section aria-labelledby="date-label">
+            <h2 class="booking-label" id="date-label">Date</h2>
+            {% if dates %}
+              <div class="booking-dates" role="group" aria-labelledby="date-label">
+                {% for slot_date in dates %}
+                  <button
+                    type="button"
+                    class="date-choice{% if selected.slot and slot_date == selected.slot.date %} is-selected{% elif not selected.slot and loop.first %} is-selected{% endif %}"
+                    data-date="{{ slot_date.isoformat() }}"
+                    aria-pressed="{{ 'true' if selected.slot and slot_date == selected.slot.date else 'false' }}"
+                  >
+                    <span>{{ slot_date.strftime('%a') }}</span>
+                    <strong>{{ slot_date.strftime('%d') }}</strong>
+                  </button>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="booking-empty">There are no upcoming times for this lab.</p>
+            {% endif %}
+          </section>
+
+          {% if slots %}
+            <section class="booking-time-section" aria-labelledby="time-label">
+              <h2 class="booking-label" id="time-label">Time</h2>
+              {% for slot_date in dates %}
+                <div class="booking-times" data-date-slots="{{ slot_date.isoformat() }}"{% if selected.slot and slot_date != selected.slot.date %} hidden{% elif not selected.slot and not loop.first %} hidden{% endif %}>
+                  {% for slot in slots if slot.date == slot_date %}
+                    {% set reserved = student_reservations.get(slot.id) %}
+                    {% set seats_left = slot.capacity - slot_counts.get(slot.id, 0) %}
+                    <label class="time-choice{% if seats_left <= 0 or reserved %} is-unavailable{% endif %}">
+                      <input
+                        type="radio"
+                        name="slot_id"
+                        value="{{ slot.id }}"
+                        data-date-label="{{ slot.date.strftime('%a %d %b') }}"
+                        data-time-label="{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}"
+                        data-seats="{{ seats_left }}"
+                        {% if selected.slot and slot.id == selected.slot.id %}checked{% endif %}
+                        {% if seats_left <= 0 or reserved %}disabled{% endif %}
+                        required
+                      >
+                      <span>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</span>
+                      {% if reserved %}
+                        <small>Reserved</small>
+                      {% elif seats_left <= 0 %}
+                        <small>Full</small>
+                      {% endif %}
+                    </label>
+                  {% endfor %}
+                </div>
+              {% endfor %}
+              <p class="booking-note">Unavailable times are shown in grey.</p>
+            </section>
+          {% endif %}
+
+          <section class="booking-help">
+            <h2>Need equipment or guidance?</h2>
+            <p>Equipment and TA requests are not included with lab reservations. Please contact the lab team to arrange them.</p>
+          </section>
+        </div>
+
+        <aside class="reservation-summary" aria-labelledby="summary-title">
+          <h2 id="summary-title">Your reservation</h2>
+          <dl>
+            <div><dt>Lab</dt><dd>{{ lab.name }}</dd></div>
+            <div><dt>Date</dt><dd id="summary-date">{% if selected.slot %}{{ selected.slot.date.strftime('%a %d %b') }}{% else %}—{% endif %}</dd></div>
+            <div><dt>Time</dt><dd id="summary-time">{% if selected.slot %}{{ selected.slot.start_time.strftime('%H:%M') }}–{{ selected.slot.end_time.strftime('%H:%M') }}{% else %}Choose a time{% endif %}</dd></div>
+            <div><dt>Room</dt><dd>{{ lab.room }}</dd></div>
+          </dl>
+          <button class="lab-button lab-button-primary" type="submit"{% if not selected.slot %} disabled{% endif %}>Confirm reservation</button>
+        </aside>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const dateChoices = [...document.querySelectorAll('.date-choice')];
+  const dateGroups = [...document.querySelectorAll('[data-date-slots]')];
+  const slotChoices = [...document.querySelectorAll('input[name="slot_id"]')];
+  const summaryDate = document.getElementById('summary-date');
+  const summaryTime = document.getElementById('summary-time');
+  const confirmButton = document.querySelector('.reservation-summary button');
+
+  function showDate(date) {
+    dateChoices.forEach((choice) => {
+      const selected = choice.dataset.date === date;
+      choice.classList.toggle('is-selected', selected);
+      choice.setAttribute('aria-pressed', String(selected));
+    });
+    dateGroups.forEach((group) => {
+      group.hidden = group.dataset.dateSlots !== date;
+    });
+    const activeGroup = dateGroups.find((group) => group.dataset.dateSlots === date);
+    const currentSelection = slotChoices.find((slot) => slot.checked);
+    if (!currentSelection || currentSelection.closest('[data-date-slots]') !== activeGroup) {
+      const firstAvailable = activeGroup && [...activeGroup.querySelectorAll('input[name="slot_id"]')]
+        .find((slot) => !slot.disabled);
+      if (firstAvailable) {
+        firstAvailable.checked = true;
+      } else if (currentSelection) {
+        currentSelection.checked = false;
+      }
+    }
+    updateSummary();
+  }
+
+  function updateSummary() {
+    const selectedSlot = slotChoices.find((slot) => slot.checked && !slot.disabled);
+    summaryDate.textContent = selectedSlot ? selectedSlot.dataset.dateLabel : '—';
+    summaryTime.textContent = selectedSlot ? selectedSlot.dataset.timeLabel : 'Choose a time';
+    confirmButton.disabled = !selectedSlot;
+  }
+
+  dateChoices.forEach((choice) => choice.addEventListener('click', () => showDate(choice.dataset.date)));
+  slotChoices.forEach((slot) => slot.addEventListener('change', updateSummary));
+  updateSummary();
+</script>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}My lab bookings - Student Hub{% endblock %}
+{% block body_class %}labs-student{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-student.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lab-shell">
+  {% include "labs/_student_sidebar.html" %}
+  <section class="lab-content" aria-labelledby="bookings-title">
+    <div class="lab-inner">
+      <header class="lab-heading">
+        <h1 id="bookings-title">My bookings</h1>
+        <p>View and manage your upcoming lab reservations.</p>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="lab-flash-list" role="status">
+            {% for category, message in messages %}
+              <p class="lab-flash {{ category }}">{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% if bookings %}
+        <section class="bookings-list" aria-label="Upcoming lab bookings">
+          {% for booking in bookings %}
+            <article class="booking-card">
+              <div class="booking-card-info">
+                <h2>{{ booking.slot.lab.name }}</h2>
+                <p>{{ booking.slot.date.strftime('%a %d %b %Y') }} &middot; {{ booking.slot.start_time.strftime('%H:%M') }}–{{ booking.slot.end_time.strftime('%H:%M') }}</p>
+                <p class="booking-room">Room {{ booking.slot.lab.room }}</p>
+              </div>
+              <div class="booking-card-actions">
+                <a class="lab-button lab-button-outline" href="{{ url_for('labs_pages.lab_reservation_confirmed', reservation_id=booking.id) }}">View details</a>
+                <form
+                  method="post"
+                  action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=booking.slot.lab_id, slot_id=booking.slot_id) }}"
+                  class="js-confirm-form"
+                  data-confirm="Cancel your reservation for {{ booking.slot.lab.name }}?"
+                >
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="lab-button lab-button-danger">Cancel</button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </section>
+      {% else %}
+        <section class="bookings-empty">
+          <h2>No upcoming bookings</h2>
+          <p>Reservations you make will appear here.</p>
+          <a class="lab-button lab-button-primary" href="{{ url_for('labs_pages.labs') }}">Browse labs</a>
+        </section>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

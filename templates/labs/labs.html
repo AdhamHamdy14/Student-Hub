@@ -1,128 +1,118 @@
 {% extends "base.html" %}
 
-{% block title %}Labs - Student Hub{% endblock %}
-{% block body_class %}labs-admin{% endblock %}
+{% block title %}Reserve a lab - Student Hub{% endblock %}
+{% block body_class %}labs-student{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-student.css') }}">
 {% endblock %}
 
 {% block content %}
-<div class="lab-admin-page">
-  <header class="page-head">
-    <div class="titles">
-      <h1>Labs</h1>
-      <p>Browse labs and their scheduled slots.</p>
-    </div>
-  </header>
+<div class="lab-shell">
+  {% include "labs/_student_sidebar.html" %}
+  <section class="lab-content" aria-labelledby="page-title">
+    <div class="lab-inner">
+      <header class="lab-heading">
+        <h1 id="page-title">Reserve a lab</h1>
+        <p>Pick a lab and a time that works for you.</p>
+      </header>
 
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-      <div class="flash-list" role="status">
-        {% for category, message in messages %}
-          <p class="flash-msg {{ category }}">{{ message }}</p>
-        {% endfor %}
-      </div>
-    {% endif %}
-  {% endwith %}
-
-  <div class="lab-filters">
-    <div class="lab-pills" role="group" aria-label="Filter labs by status">
-      <button type="button" class="lab-pill" data-filter="all" aria-pressed="true">All labs</button>
-      <button type="button" class="lab-pill" data-filter="available" aria-pressed="false">Available</button>
-      <button type="button" class="lab-pill" data-filter="maintenance" aria-pressed="false">Maintenance</button>
-      <button type="button" class="lab-pill" data-filter="closed" aria-pressed="false">Closed</button>
-    </div>
-    <label class="lab-search">
-      <span aria-hidden="true">⌕</span>
-      <input id="lab-search" type="search" placeholder="Search labs..." aria-label="Search labs">
-    </label>
-  </div>
-
-  <section class="lab-grid" id="lab-grid" aria-label="Labs">
-    {% for lab in labs %}
-      {% set active_slots = student_slots.get(lab.id, []) %}
-      <article
-        class="lab-card"
-        data-status="{{ lab.status|lower }}"
-        data-search="{{ lab.name }} {{ lab.department or '' }} {{ lab.room }}"
-      >
-        <header>
-          <h2>{{ lab.name }}</h2>
-          <span class="status
-            {% if lab.status == 'available' %}status--open
-            {% elif lab.status == 'maintenance' %}status--few
-            {% else %}status--full{% endif %}"
-          >{{ lab.status|title }}</span>
-        </header>
-        <p>{{ lab.department or "Unassigned" }} &middot; {{ lab.room }}</p>
-        <p>Capacity {{ lab.capacity }} &middot; {{ active_slots|length }} available scheduled slots</p>
-        {% if lab.status == 'available' and active_slots %}
-          <div class="student-slot-list" aria-label="Available slots for {{ lab.name }}">
-            {% for slot in active_slots %}
-              {% set reserved = student_reservations.get(slot.id) %}
-              {% set booked = slot_counts.get(slot.id, 0) %}
-              {% set remaining = slot.capacity - booked %}
-              <div class="student-slot-row">
-                <div class="student-slot-time">
-                  <strong>{{ slot.date.strftime('%a, %d %b') }}</strong>
-                  <span>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</span>
-                </div>
-                <div class="student-slot-actions">
-                  {% if reserved %}
-                    <span class="slot-remaining is-reserved">Reserved</span>
-                    <form method="post" action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=lab.id, slot_id=slot.id) }}" class="js-confirm-form" data-confirm="Cancel your reservation for {{ lab.name }}?">
-                      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                      <button type="submit" class="btn btn-outline">Cancel</button>
-                    </form>
-                  {% elif remaining > 0 %}
-                    <span class="slot-remaining">{{ remaining }} seat{% if remaining != 1 %}s{% endif %} left</span>
-                    <form method="post" action="{{ url_for('labs_pages.reserve_slot', lab_id=lab.id, slot_id=slot.id) }}">
-                      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                      <button type="submit" class="btn btn-primary">Reserve</button>
-                    </form>
-                  {% else %}
-                    <span class="slot-remaining is-full">Full</span>
-                  {% endif %}
-                </div>
-              </div>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="lab-flash-list" role="status">
+            {% for category, message in messages %}
+              <p class="lab-flash {{ category }}">{{ message }}</p>
             {% endfor %}
           </div>
-        {% else %}
-          <p class="read-only">No upcoming slots are available.</p>
         {% endif %}
-      </article>
-    {% else %}
-      <p class="empty-state">No labs are available.</p>
-    {% endfor %}
-  </section>
-  <p class="no-results" id="no-labs" hidden>No labs match your search.</p>
-</div>
+      {% endwith %}
 
+      <div class="lab-filters">
+        <label class="lab-search">
+          <span class="sr-only">Search labs</span>
+          <input id="lab-search" type="search" placeholder="Search labs">
+        </label>
+        <button type="button" class="lab-filter" data-filter="all" aria-pressed="true">All labs</button>
+        <button type="button" class="lab-filter" data-filter="open" aria-pressed="false">Open today</button>
+      </div>
+
+      <section class="lab-grid" id="lab-grid" aria-label="Labs">
+        {% for lab in labs %}
+          {% set slots = student_slots.get(lab.id, []) %}
+          {% set remaining = namespace(count=0) %}
+          {% set today_remaining = namespace(count=0) %}
+          {% for slot in slots %}
+            {% if slot_counts.get(slot.id, 0) < slot.capacity and not student_reservations.get(slot.id) %}
+              {% set remaining.count = remaining.count + 1 %}
+              {% if slot.date == today %}
+                {% set today_remaining.count = today_remaining.count + 1 %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {% if lab.status != 'available' or not slots %}
+            {% set badge_text = 'Unavailable' %}
+            {% set badge_class = 'status--full' %}
+          {% elif remaining.count == 0 %}
+            {% set badge_text = 'Full today' %}
+            {% set badge_class = 'status--full' %}
+          {% elif remaining.count < 3 %}
+            {% set badge_text = 'Few slots' %}
+            {% set badge_class = 'status--few' %}
+          {% else %}
+            {% set badge_text = 'Open' %}
+            {% set badge_class = 'status--open' %}
+          {% endif %}
+          <article
+            class="lab-card"
+            data-open="{{ 'true' if today_remaining.count else 'false' }}"
+            data-search="{{ lab.name }} {{ lab.department or '' }} {{ lab.room }}"
+          >
+            <header>
+              <h2>{{ lab.name }}</h2>
+              <span class="status {{ badge_class }}">{{ badge_text }}</span>
+            </header>
+            <p>{{ lab.room }} &middot; {{ lab.department or "General" }} laboratory</p>
+            {% if remaining.count %}
+              <a class="lab-button lab-button-primary" href="{{ url_for('labs_pages.book_lab', lab_id=lab.id) }}">Reserve</a>
+            {% else %}
+              <span class="lab-button lab-button-muted" aria-disabled="true">See next available time</span>
+            {% endif %}
+          </article>
+        {% else %}
+          <p class="lab-empty">No labs are available.</p>
+        {% endfor %}
+      </section>
+      <p class="lab-empty lab-no-results" id="no-labs" hidden>No labs match your search.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
 <script>
   const labCards = [...document.querySelectorAll('.lab-card')];
-  const labFilters = [...document.querySelectorAll('.lab-pill')];
-  const labSearch = document.getElementById('lab-search');
+  const filters = [...document.querySelectorAll('.lab-filter')];
+  const search = document.getElementById('lab-search');
   const noLabs = document.getElementById('no-labs');
-  let activeLabFilter = 'all';
+  let activeFilter = 'all';
 
   function filterLabs() {
-    const term = labSearch.value.trim().toLowerCase();
+    const term = search.value.trim().toLowerCase();
     let visibleCount = 0;
     labCards.forEach((card) => {
-      const matchesStatus = activeLabFilter === 'all' || card.dataset.status === activeLabFilter;
+      const matchesFilter = activeFilter === 'all' || card.dataset.open === 'true';
       const matchesSearch = card.dataset.search.toLowerCase().includes(term);
-      card.hidden = !(matchesStatus && matchesSearch);
+      card.hidden = !(matchesFilter && matchesSearch);
       if (!card.hidden) visibleCount += 1;
     });
     noLabs.hidden = visibleCount > 0 || labCards.length === 0;
   }
 
-  labFilters.forEach((button) => button.addEventListener('click', () => {
-    labFilters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
-    activeLabFilter = button.dataset.filter;
+  filters.forEach((button) => button.addEventListener('click', () => {
+    filters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
+    activeFilter = button.dataset.filter;
     filterLabs();
   }));
-  labSearch.addEventListener('input', filterLabs);
+  search.addEventListener('input', filterLabs);
 </script>
 {% endblock %}
