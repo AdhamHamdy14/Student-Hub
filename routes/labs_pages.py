@@ -137,7 +137,7 @@ def labs():
         ]
 
     return render_template(
-        "labs.html",
+        "labs/labs.html",
         labs=labs_list,
         departments=TA_DEPARTMENTS,
         manager_department=manager_department,
