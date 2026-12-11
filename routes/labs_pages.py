@@ -1,6 +1,7 @@
 from datetime import date, datetime, time
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from models import Lab, LabReservation, LabSlot, Profile, db
@@ -86,6 +87,36 @@ def _slot_reservation_for(slot, profile_id):
     ).first()
 
 
+def _active_lab_reservation(lab_id, profile_id):
+    return (
+        LabReservation.query.join(LabSlot)
+        .filter(
+            LabSlot.lab_id == lab_id,
+            LabReservation.profile_id == profile_id,
+            LabReservation.status != "cancelled",
+        )
+        .first()
+    )
+
+
+def _reservation_counts_by_slot(slot_ids):
+    if not slot_ids:
+        return {}
+    rows = (
+        db.session.query(
+            LabReservation.slot_id,
+            func.count(LabReservation.id),
+        )
+        .filter(
+            LabReservation.slot_id.in_(slot_ids),
+            LabReservation.status != "cancelled",
+        )
+        .group_by(LabReservation.slot_id)
+        .all()
+    )
+    return {slot_id: count for slot_id, count in rows}
+
+
 def _upcoming_reservations(reservations):
     now = datetime.now()
     return sorted(
@@ -132,41 +163,118 @@ def labs():
             manager_department=manager_department,
         )
 
-    active_reservations = LabReservation.query.filter(
-        LabReservation.profile_id == g.current_user.id,
-        LabReservation.status != "cancelled",
-    ).all()
-    student_reservations = {
-        reservation.slot_id: reservation for reservation in active_reservations
+    active_reservations = (
+        LabReservation.query.join(LabSlot)
+        .filter(
+            LabReservation.profile_id == g.current_user.id,
+            LabReservation.status != "cancelled",
+        )
+        .all()
+    )
+    reservation_by_lab = {
+        reservation.slot.lab_id: reservation for reservation in active_reservations
     }
-    slot_counts = {}
-    for slot in LabSlot.query.filter(LabSlot.is_active.is_(True)).all():
-        slot_counts[slot.id] = _active_reservation_count(slot)
-    student_slots = {}
     now = datetime.now()
+    all_slots = (
+        LabSlot.query.filter(
+            LabSlot.is_active.is_(True),
+            LabSlot.date >= date.today(),
+        )
+        .order_by(LabSlot.date.asc(), LabSlot.start_time.asc())
+        .all()
+    )
+    slots_by_lab = {lab.id: [] for lab in labs_list}
+    for slot in all_slots:
+        if datetime.combine(slot.date, slot.end_time) >= now:
+            slots_by_lab.setdefault(slot.lab_id, []).append(slot)
+
+    slot_counts = _reservation_counts_by_slot([slot.id for slot in all_slots])
+    cards = []
     for lab in labs_list:
-        student_slots[lab.id] = [
+        lab_slots = slots_by_lab.get(lab.id, [])
+        available_slots = [
             slot
-            for slot in LabSlot.query.filter_by(lab_id=lab.id, is_active=True).order_by(
-                LabSlot.date.asc(),
-                LabSlot.start_time.asc(),
-            ).all()
-            if lab.status == "available"
-            and datetime.combine(slot.date, slot.end_time) >= now
+            for slot in lab_slots
+            if slot_counts.get(slot.id, 0) < slot.capacity
         ]
-    upcoming_reservations = _upcoming_reservations(active_reservations)
+        reservation = reservation_by_lab.get(lab.id)
+        cards.append(
+            {
+                "lab": lab,
+                "reservation": reservation,
+                "available_slot_count": len(available_slots),
+                "seats_left": sum(
+                    max(0, slot.capacity - slot_counts.get(slot.id, 0))
+                    for slot in available_slots
+                ),
+                "is_available": lab.status == "available"
+                and bool(available_slots),
+            }
+        )
+
+    view_filter = request.args.get("view", "all").strip().lower()
+    department_filter = request.args.get("department", "").strip()
+    search_query = request.args.get("q", "").strip()
+    departments = sorted(
+        {lab.department for lab in labs_list if lab.department}
+    )
+    filtered_cards = cards
+    if view_filter == "mine":
+        filtered_cards = [card for card in filtered_cards if card["reservation"]]
+    elif view_filter == "available":
+        filtered_cards = [
+            card
+            for card in filtered_cards
+            if card["is_available"] and card["reservation"] is None
+        ]
+    else:
+        view_filter = "all"
+
+    if department_filter:
+        filtered_cards = [
+            card
+            for card in filtered_cards
+            if (card["lab"].department or "").lower()
+            == department_filter.lower()
+        ]
+
+    if search_query:
+        needle = search_query.lower()
+        filtered_cards = [
+            card
+            for card in filtered_cards
+            if needle
+            in (
+                f"{card['lab'].name} "
+                f"{card['lab'].department or ''} "
+                f"{card['lab'].room} "
+                f"{card['lab'].supervisor or ''}"
+            ).lower()
+        ]
+
+    counts = {
+        "all": len(cards),
+        "mine": sum(1 for card in cards if card["reservation"]),
+        "available": sum(
+            1
+            for card in cards
+            if card["is_available"] and card["reservation"] is None
+        ),
+    }
 
     return render_template(
         "labs/labs.html",
-        labs=labs_list,
-        student_reservations=student_reservations,
-        slot_counts=slot_counts,
-        today=date.today(),
-        now=datetime.now(),
-        student_slots=student_slots,
+        cards=filtered_cards,
+        departments=departments,
+        counts=counts,
+        active_view=view_filter,
+        active_department=department_filter,
+        search_query=search_query,
         sidebar_current="labs",
         sidebar_lab_count=len(labs_list),
-        sidebar_booking_count=len(upcoming_reservations),
+        sidebar_booking_count=len(
+            _upcoming_reservations(active_reservations)
+        ),
     )
 
 
@@ -176,29 +284,37 @@ def _require_student_reservation_access():
 
 
 @labs_pages.get("/labs/<int:lab_id>/book")
+@labs_pages.get("/labs/<int:lab_id>")
 def book_lab(lab_id):
     _require_student_reservation_access()
     lab = db.get_or_404(Lab, lab_id)
+    now = datetime.now()
     slots = (
-        LabSlot.query.filter_by(lab_id=lab.id, is_active=True)
+        LabSlot.query.filter(
+            LabSlot.lab_id == lab.id,
+            LabSlot.is_active.is_(True),
+            LabSlot.date >= date.today(),
+        )
         .order_by(LabSlot.date.asc(), LabSlot.start_time.asc())
         .all()
     )
-    bookable_slots = [slot for slot in slots if _slot_is_bookable(slot, lab)]
-    slot_counts = {
-        slot.id: _active_reservation_count(slot)
-        for slot in bookable_slots
-    }
+    slots = [
+        slot
+        for slot in slots
+        if datetime.combine(slot.date, slot.end_time) >= now
+    ]
+    slot_counts = _reservation_counts_by_slot([slot.id for slot in slots])
+    existing_reservation = _active_lab_reservation(lab.id, g.current_user.id)
     return render_template(
         "labs/book.html",
         lab=lab,
-        slots=bookable_slots,
+        slots=slots,
         slot_counts=slot_counts,
+        existing_reservation=existing_reservation,
         student_reservations={
             slot.id: _slot_reservation_for(slot, g.current_user.id)
-            for slot in bookable_slots
+            for slot in slots
         },
-        dates=sorted({slot.date for slot in bookable_slots}),
         sidebar_current="labs",
         sidebar_lab_count=Lab.query.count(),
         sidebar_booking_count=len(
@@ -231,6 +347,7 @@ def my_lab_bookings():
 
 
 @labs_pages.post("/labs/<int:lab_id>/book")
+@labs_pages.post("/labs/<int:lab_id>/reserve")
 @csrf_protect
 def submit_lab_booking(lab_id):
     _require_student_reservation_access()
@@ -340,6 +457,8 @@ def _parse_lab_form():
         else ta_department_for_role(role)
     )
     status = request.form.get("status", "available")
+    supervisor = request.form.get("supervisor", "").strip() or None
+    notes = request.form.get("notes", "").strip() or None
 
     if not name or not room or capacity is None:
         flash("Enter a lab name, room, and positive capacity.", "error")
@@ -357,6 +476,8 @@ def _parse_lab_form():
         "capacity": capacity,
         "department": department,
         "status": status,
+        "supervisor": supervisor,
+        "notes": notes,
     }
 
 
@@ -488,13 +609,16 @@ def _reserve_slot(lab_id, slot_id):
         flash("This lab slot is unavailable or has already ended.", "error")
         return redirect(url_for("labs_pages.book_lab", lab_id=lab.id))
 
-    existing = _slot_reservation_for(slot, g.current_user.id)
-    if existing:
-        flash("You have already reserved this lab slot.", "success")
+    existing_in_lab = _active_lab_reservation(lab.id, g.current_user.id)
+    if existing_in_lab:
+        if existing_in_lab.slot_id == slot.id:
+            flash("You have already reserved this lab slot.", "success")
+        else:
+            flash("You already have a reservation in this lab.", "error")
         return redirect(
             url_for(
                 "labs_pages.lab_reservation_confirmed",
-                reservation_id=existing.id,
+                reservation_id=existing_in_lab.id,
             )
         )
 
@@ -545,6 +669,7 @@ def reserve_slot(lab_id, slot_id):
 @labs_pages.post("/labs/<int:lab_id>/slots/<int:slot_id>/cancel")
 @csrf_protect
 def cancel_slot_reservation(lab_id, slot_id):
+    _require_student_reservation_access()
     lab = db.get_or_404(Lab, lab_id)
     slot = LabSlot.query.filter_by(id=slot_id, lab_id=lab.id).first_or_404()
     reservation = _slot_reservation_for(slot, g.current_user.id)
@@ -555,9 +680,9 @@ def cancel_slot_reservation(lab_id, slot_id):
 
     if datetime.combine(slot.date, slot.end_time) < datetime.now():
         flash("A reservation cannot be cancelled after the slot has ended.", "error")
-        return redirect(url_for("labs_pages.labs"))
+        return redirect(url_for("labs_pages.book_lab", lab_id=lab.id))
 
     reservation.status = "cancelled"
     db.session.commit()
     flash("Lab reservation cancelled.", "success")
-    return redirect(url_for("labs_pages.labs"))
+    return redirect(url_for("labs_pages.book_lab", lab_id=lab.id))

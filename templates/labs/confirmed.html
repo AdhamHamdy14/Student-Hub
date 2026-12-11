@@ -5,82 +5,90 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-student.css') }}">
+<script src="{{ url_for('static', filename='app/js/labs.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
-<div class="lab-shell">
-  {% include "labs/_student_sidebar.html" %}
-  <section class="lab-content confirmation-content">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div class="lab-flash-list" role="status">
-          {% for category, message in messages %}
-            <p class="lab-flash {{ category }}">{{ message }}</p>
-          {% endfor %}
+<div class="lab-container">
+  <div class="lab-workspace">
+    {% include "labs/_student_sidebar.html" %}
+
+    <main class="lab-content confirmation-content" aria-labelledby="confirmation-title">
+      <article class="confirmation-card">
+        <header class="confirmation-heading">
+          <div class="confirmation-check" aria-hidden="true">✓</div>
+          <h1 id="confirmation-title">You're booked</h1>
+          <p>Show this confirmation at the lab door.</p>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="lab-flash-list" role="status">
+              {% for category, message in messages %}
+                <p class="lab-flash {{ category }}">{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <dl class="confirmation-details">
+          <div><dt>Lab</dt><dd>{{ reservation.slot.lab.name }}</dd></div>
+          <div><dt>Department</dt><dd>{{ reservation.slot.lab.department or 'General' }}</dd></div>
+          <div><dt>Date</dt><dd>{{ reservation.slot.date.strftime('%a, %d %b %Y') }}</dd></div>
+          <div><dt>Time</dt><dd>{{ reservation.slot.start_time.strftime('%H:%M') }}–{{ reservation.slot.end_time.strftime('%H:%M') }}</dd></div>
+          <div><dt>Room</dt><dd>{{ reservation.slot.lab.room }}</dd></div>
+          <div><dt>Status</dt><dd>Confirmed</dd></div>
+        </dl>
+
+        <div class="confirmation-actions">
+          <button
+            type="button"
+            class="btn-lab-primary"
+            id="add-calendar"
+            data-title="{{ reservation.slot.lab.name }} reservation"
+            data-date="{{ reservation.slot.date.strftime('%Y%m%d') }}"
+            data-start="{{ reservation.slot.start_time.strftime('%H%M%S') }}"
+            data-end="{{ reservation.slot.end_time.strftime('%H%M%S') }}"
+            data-room="{{ reservation.slot.lab.room }}"
+          >Add to Calendar</button>
+          <form
+            method="post"
+            action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=reservation.slot.lab_id, slot_id=reservation.slot_id) }}"
+            class="js-confirm-form"
+            data-confirm="Cancel this lab reservation?"
+          >
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-lab-danger">Cancel Booking</button>
+          </form>
         </div>
-      {% endif %}
-    {% endwith %}
-    <article class="confirmation-card">
-      <header class="confirmation-heading">
-        <div class="confirmation-check" aria-hidden="true">✓</div>
-        <h1>You're booked</h1>
-        <p>Show this confirmation at the lab door.</p>
-      </header>
-      <dl class="confirmation-details">
-        <div><dt>Lab</dt><dd>{{ reservation.slot.lab.name }}</dd></div>
-        <div><dt>Date</dt><dd>{{ reservation.slot.date.strftime('%a %d %b %Y') }}</dd></div>
-        <div><dt>Time</dt><dd>{{ reservation.slot.start_time.strftime('%H:%M') }}–{{ reservation.slot.end_time.strftime('%H:%M') }}</dd></div>
-        <div><dt>Room</dt><dd>{{ reservation.slot.lab.room }}</dd></div>
-        <div><dt>Status</dt><dd>Confirmed</dd></div>
-      </dl>
-      <div class="confirmation-actions">
-        <button
-          type="button"
-          class="lab-button lab-button-primary"
-          id="add-calendar"
-          data-title="{{ reservation.slot.lab.name }} reservation"
-          data-date="{{ reservation.slot.date.strftime('%Y%m%d') }}"
-          data-start="{{ reservation.slot.start_time.strftime('%H%M%S') }}"
-          data-end="{{ reservation.slot.end_time.strftime('%H%M%S') }}"
-          data-room="{{ reservation.slot.lab.room }}"
-        >Add to calendar</button>
-        <form
-          method="post"
-          action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=reservation.slot.lab_id, slot_id=reservation.slot_id) }}"
-          class="js-confirm-form"
-          data-confirm="Cancel this lab reservation?"
-        >
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="lab-button lab-button-outline lab-button-danger">Cancel booking</button>
-        </form>
-      </div>
-      <a class="confirmation-back" href="{{ url_for('labs_pages.my_lab_bookings') }}">Back to my bookings</a>
-    </article>
-  </section>
+        <a class="back-link confirmation-back" href="{{ url_for('labs_pages.my_lab_bookings') }}">Back to My Bookings</a>
+      </article>
+    </main>
+  </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-  document.getElementById('add-calendar').addEventListener('click', (event) => {
+  document.getElementById("add-calendar").addEventListener("click", (event) => {
     const button = event.currentTarget;
-    const eventText = (value) => value.replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+    const escapeText = (value) => value.replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
     const calendar = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//Student Hub//Lab Reservation//EN',
-      'BEGIN:VEVENT',
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Student Hub//Lab Reservation//EN",
+      "BEGIN:VEVENT",
       `UID:lab-reservation-${button.dataset.date}-${button.dataset.start}@studenthub`,
       `DTSTART:${button.dataset.date}T${button.dataset.start}`,
       `DTEND:${button.dataset.date}T${button.dataset.end}`,
-      `SUMMARY:${eventText(button.dataset.title)}`,
-      `LOCATION:${eventText(button.dataset.room)}`,
-      'END:VEVENT',
-      'END:VCALENDAR'
-    ].join('\r\n');
-    const download = document.createElement('a');
-    download.href = URL.createObjectURL(new Blob([calendar], { type: 'text/calendar' }));
-    download.download = 'lab-reservation.ics';
+      `SUMMARY:${escapeText(button.dataset.title)}`,
+      `LOCATION:${escapeText(button.dataset.room)}`,
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n");
+    const download = document.createElement("a");
+    download.href = URL.createObjectURL(new Blob([calendar], { type: "text/calendar" }));
+    download.download = "lab-reservation.ics";
     download.click();
     URL.revokeObjectURL(download.href);
   });

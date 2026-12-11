@@ -5,6 +5,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-admin.css') }}">
+<script src="{{ url_for('static', filename='app/js/labs.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -48,6 +49,10 @@
           <input id="lab-capacity" name="capacity" type="number" min="1" value="{{ request.form.get('capacity', lab.capacity if lab else '') }}" required>
         </div>
         <div class="field">
+          <label for="lab-supervisor">Supervisor</label>
+          <input id="lab-supervisor" name="supervisor" maxlength="255" value="{{ request.form.get('supervisor', lab.supervisor if lab else '') }}" placeholder="Optional">
+        </div>
+        <div class="field">
           <label for="lab-status">Status</label>
           {% set lab_status = request.form.get('status', lab.status if lab else 'available') %}
           <select id="lab-status" name="status">
@@ -71,6 +76,10 @@
           <input type="hidden" name="department" value="{{ manager_department }}">
           <p class="department-note">Department: {{ manager_department }}</p>
         {% endif %}
+        <div class="field field-full">
+          <label for="lab-notes">Lab notes</label>
+          <textarea id="lab-notes" name="notes" rows="4" placeholder="Optional instructions or equipment notes">{{ request.form.get('notes', lab.notes if lab else '') }}</textarea>
+        </div>
       </div>
       <div class="form-actions">
         <a class="btn btn-outline" href="{{ url_for('labs_pages.labs') }}">Cancel</a>
@@ -204,7 +213,7 @@
       </section>
     </section>
 
-    <form class="delete-lab-form" method="post" action="{{ url_for('labs_pages.delete_lab', lab_id=lab.id) }}">
+    <form class="delete-lab-form js-confirm-form" method="post" action="{{ url_for('labs_pages.delete_lab', lab_id=lab.id) }}" data-confirm="Delete {{ lab.name }}? This cannot be undone.">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline" type="submit">Delete lab</button>
     </form>

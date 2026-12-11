@@ -1115,6 +1115,13 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertEqual(labs_page.status_code, 200)
         self.assertIn(b"lab-filters", labs_page.data)
         self.assertIn(b"lab-grid", labs_page.data)
+        self.assertIn(b'class="ev-search-box"', labs_page.data)
+        self.assertIn(b'class="ev-workspace"', labs_page.data)
+        self.assertIn(b'class="events-grid"', labs_page.data)
+        self.assertLess(
+            labs_page.data.index(b'id="page-title"'),
+            labs_page.data.index(b'id="labSearchInput"'),
+        )
         self.assertIn(b"CSE Lab", labs_page.data)
         self.assertIn(b"labs-student.css", labs_page.data)
         self.assertNotIn(b"Your upcoming bookings", labs_page.data)
@@ -1147,12 +1154,14 @@ class AuthenticationSessionTests(unittest.TestCase):
 
         client = app.test_client()
         self.login(client)
-        csrf = self.csrf_token(client, "/labs/1/book")
-        booking_page = client.get("/labs/1/book")
+        csrf = self.csrf_token(client, "/labs/1")
+        booking_page = client.get("/labs/1")
 
         self.assertEqual(booking_page.status_code, 200)
         self.assertIn(b"Your reservation", booking_page.data)
         self.assertIn(b"10:00", booking_page.data)
+        self.assertIn(b"Available Time Slots", booking_page.data)
+        self.assertIn(b"slot-card", booking_page.data)
 
         reserve_response = client.post(
             "/labs/1/book",
@@ -1188,6 +1197,69 @@ class AuthenticationSessionTests(unittest.TestCase):
                 slot_id=1,
             ).one()
             self.assertEqual(reservation.status, "cancelled")
+
+    def test_student_cannot_reserve_second_slot_in_same_lab(self):
+        with app.app_context():
+            lab = Lab(
+                id=1,
+                name="CSE Lab",
+                department="CSE",
+                capacity=20,
+                room="101",
+                status="available",
+            )
+            db.session.add(lab)
+            db.session.flush()
+            db.session.add_all(
+                [
+                    LabSlot(
+                        id=1,
+                        lab_id=lab.id,
+                        date=date.today() + timedelta(days=1),
+                        start_time=time_of_day(10, 0),
+                        end_time=time_of_day(12, 0),
+                        capacity=20,
+                        is_active=True,
+                    ),
+                    LabSlot(
+                        id=2,
+                        lab_id=lab.id,
+                        date=date.today() + timedelta(days=2),
+                        start_time=time_of_day(10, 0),
+                        end_time=time_of_day(12, 0),
+                        capacity=20,
+                        is_active=True,
+                    ),
+                ]
+            )
+            db.session.commit()
+
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, "/labs/1")
+        first_response = client.post(
+            "/labs/1/reserve",
+            data={"_csrf_token": csrf, "slot_id": "1"},
+        )
+        self.assertEqual(first_response.status_code, 302)
+
+        second_response = client.post(
+            "/labs/1/reserve",
+            data={"_csrf_token": csrf, "slot_id": "2"},
+        )
+        self.assertEqual(second_response.status_code, 302)
+        with app.app_context():
+            reservations = LabReservation.query.filter(
+                LabReservation.profile_id == 1,
+                LabReservation.status != "cancelled",
+            ).all()
+            self.assertEqual(len(reservations), 1)
+            self.assertEqual(reservations[0].slot_id, 1)
+
+        lab_page = client.get("/labs/1")
+        self.assertEqual(lab_page.status_code, 200)
+        self.assertIn(b"Your reservation is active", lab_page.data)
+        self.assertIn(b"Cancel Reservation", lab_page.data)
 
     def test_lab_slot_reservation_rejects_full_and_overlapping_slots(self):
         with app.app_context():

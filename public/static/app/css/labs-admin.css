@@ -425,7 +425,8 @@ body.labs-admin .page {
 }
 
 .lab-admin-page .field input,
-.lab-admin-page .field select {
+.lab-admin-page .field select,
+.lab-admin-page .field textarea {
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
@@ -433,6 +434,16 @@ body.labs-admin .page {
   border: 1px solid var(--lab-line);
   border-radius: 10px;
   font-size: 15px;
+}
+
+.lab-admin-page .field textarea {
+  min-height: 96px;
+  padding: 12px;
+  resize: vertical;
+}
+
+.lab-admin-page .field-full {
+  grid-column: 1 / -1;
 }
 
 .lab-admin-page .form-actions,

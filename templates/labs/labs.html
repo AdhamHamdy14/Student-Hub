@@ -1,20 +1,98 @@
 {% extends "base.html" %}
 
-{% block title %}Reserve a lab - Student Hub{% endblock %}
+{% block title %}Labs &amp; Reservations - Student Hub{% endblock %}
 {% block body_class %}labs-student{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-student.css') }}">
+<script src="{{ url_for('static', filename='app/js/labs.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
-<div class="lab-shell">
-  {% include "labs/_student_sidebar.html" %}
-  <section class="lab-content" aria-labelledby="page-title">
-    <div class="lab-inner">
-      <header class="lab-heading">
-        <h1 id="page-title">Reserve a lab</h1>
-        <p>Pick a lab and a time that works for you.</p>
+<div class="ev-container">
+  <div class="ev-workspace">
+    <aside class="ev-sidebar lab-filters" aria-label="Lab filters">
+      <div class="ev-sidebar-top">
+        <div class="sidebar-group">
+          <div class="sidebar-heading">Lab Views</div>
+          <a
+            href="{{ url_for('labs_pages.labs', view='all', department=active_department, q=search_query) }}"
+            class="sidebar-item{% if active_view == 'all' %} active{% endif %}"
+            {% if active_view == 'all' %}aria-current="page"{% endif %}
+          >
+            <span class="sidebar-item-left"><span aria-hidden="true">🧪</span><span>All Labs</span></span>
+            <span class="sidebar-count">{{ counts.all }}</span>
+          </a>
+          <a
+            href="{{ url_for('labs_pages.labs', view='mine', department=active_department, q=search_query) }}"
+            class="sidebar-item{% if active_view == 'mine' %} active{% endif %}"
+            {% if active_view == 'mine' %}aria-current="page"{% endif %}
+          >
+            <span class="sidebar-item-left"><span aria-hidden="true">✅</span><span>My Reservations</span></span>
+            <span class="sidebar-count">{{ counts.mine }}</span>
+          </a>
+          <a
+            href="{{ url_for('labs_pages.labs', view='available', department=active_department, q=search_query) }}"
+            class="sidebar-item{% if active_view == 'available' %} active{% endif %}"
+            {% if active_view == 'available' %}aria-current="page"{% endif %}
+          >
+            <span class="sidebar-item-left"><span aria-hidden="true">🟢</span><span>Available</span></span>
+            <span class="sidebar-count">{{ counts.available }}</span>
+          </a>
+          <a
+            href="{{ url_for('labs_pages.my_lab_bookings') }}"
+            class="sidebar-item"
+          >
+            <span class="sidebar-item-left"><span aria-hidden="true">📅</span><span>My Bookings</span></span>
+            <span class="sidebar-count">{{ sidebar_booking_count }}</span>
+          </a>
+        </div>
+
+        <div class="sidebar-group">
+          <div class="sidebar-heading">Departments</div>
+          <a
+            href="{{ url_for('labs_pages.labs', view=active_view, q=search_query) }}"
+            class="sidebar-item{% if not active_department %} active{% endif %}"
+          >
+            <span class="sidebar-item-left"><span aria-hidden="true">🗂️</span><span>All Departments</span></span>
+          </a>
+          {% for department in departments %}
+            <a
+              href="{{ url_for('labs_pages.labs', view=active_view, department=department, q=search_query) }}"
+              class="sidebar-item{% if active_department|lower == department|lower %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">📌</span><span>{{ department }}</span></span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+
+    <main aria-labelledby="page-title">
+      <header class="ev-header">
+        <div>
+          <h1 id="page-title" class="ev-title">Labs &amp; Reservations</h1>
+          <p class="ev-subtitle">Browse lab facilities and reserve one available time slot per lab.</p>
+        </div>
+
+        <form method="get" action="{{ url_for('labs_pages.labs') }}" class="ev-search-box">
+          <input type="hidden" name="view" value="{{ active_view }}">
+          {% if active_department %}
+            <input type="hidden" name="department" value="{{ active_department }}">
+          {% endif %}
+          <span aria-hidden="true">🔍</span>
+          <label for="labSearchInput" class="sr-only">Search labs</label>
+          <input
+            type="search"
+            id="labSearchInput"
+            name="q"
+            value="{{ search_query }}"
+            class="ev-search-input"
+            placeholder="Search labs, departments, rooms..."
+            aria-label="Search labs"
+          >
+        </form>
       </header>
 
       {% with messages = get_flashed_messages(with_categories=true) %}
@@ -27,92 +105,86 @@
         {% endif %}
       {% endwith %}
 
-      <div class="lab-filters">
-        <label class="lab-search">
-          <span class="sr-only">Search labs</span>
-          <input id="lab-search" type="search" placeholder="Search labs">
-        </label>
-        <button type="button" class="lab-filter" data-filter="all" aria-pressed="true">All labs</button>
-        <button type="button" class="lab-filter" data-filter="open" aria-pressed="false">Open today</button>
-      </div>
+      {% if cards %}
+        <section class="events-grid" id="lab-grid" aria-label="Labs">
+          {% for item in cards %}
+            {% set lab = item.lab %}
+            <article
+              class="event-card lab-directory-card{% if item.reservation %} is-reserved{% elif not item.is_available %} is-unavailable{% endif %}"
+              data-search="{{ (lab.name ~ ' ' ~ (lab.department or '') ~ ' ' ~ lab.room ~ ' ' ~ (lab.supervisor or ''))|lower }}"
+              data-reserved="{{ 'true' if item.reservation else 'false' }}"
+              data-available="{{ 'true' if item.is_available else 'false' }}"
+            >
+              <div class="event-card-top">
+                <div class="event-badges">
+                  <span class="event-category-tag">{{ lab.department or 'General' }}</span>
+                  <div class="badge-cluster">
+                    {% if item.reservation %}
+                      <span class="status-badge status-reserved">Reserved ✓</span>
+                    {% elif not item.is_available %}
+                      <span class="status-badge status-unavailable">Unavailable</span>
+                    {% elif item.available_slot_count <= 2 %}
+                      <span class="status-badge status-low">Limited slots</span>
+                    {% else %}
+                      <span class="status-badge status-open">Open</span>
+                    {% endif %}
+                  </div>
+                </div>
 
-      <section class="lab-grid" id="lab-grid" aria-label="Labs">
-        {% for lab in labs %}
-          {% set slots = student_slots.get(lab.id, []) %}
-          {% set remaining = namespace(count=0) %}
-          {% set today_remaining = namespace(count=0) %}
-          {% for slot in slots %}
-            {% if slot_counts.get(slot.id, 0) < slot.capacity and not student_reservations.get(slot.id) %}
-              {% set remaining.count = remaining.count + 1 %}
-              {% if slot.date == today %}
-                {% set today_remaining.count = today_remaining.count + 1 %}
-              {% endif %}
-            {% endif %}
+                <h2 class="event-card-title">
+                  <a href="{{ url_for('labs_pages.book_lab', lab_id=lab.id) }}">{{ lab.name }}</a>
+                </h2>
+                <p class="event-organizer">{{ lab.department or 'General' }} laboratory</p>
+
+                <div class="event-meta-list">
+                  <div class="event-meta-item">
+                    <svg class="meta-icon" aria-hidden="true"><use href="#pin"></use></svg>
+                    <span>{{ lab.room }}</span>
+                  </div>
+                  <div class="event-meta-item">
+                    <svg class="meta-icon" aria-hidden="true"><use href="#user"></use></svg>
+                    <span>{{ lab.supervisor or 'Supervisor to be announced' }}</span>
+                  </div>
+                  <div class="event-meta-item">
+                    <svg class="meta-icon" aria-hidden="true"><use href="#chip"></use></svg>
+                    <span>Capacity: <strong>{{ lab.capacity }}</strong> seats</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="event-card-footer">
+                <span class="event-capacity">
+                  {% if item.is_available %}
+                    <strong>{{ item.available_slot_count }}</strong>
+                    available slot{{ '' if item.available_slot_count == 1 else 's' }}
+                  {% else %}
+                    No upcoming slots
+                  {% endif %}
+                </span>
+                {% if item.is_available or item.reservation %}
+                  <a class="btn-event-secondary" href="{{ url_for('labs_pages.book_lab', lab_id=lab.id) }}">
+                    {{ 'View Reservation' if item.reservation else 'View Slots' }}
+                    <svg class="btn-icon" aria-hidden="true"><use href="#arrow"></use></svg>
+                  </a>
+                {% else %}
+                  <span class="btn-disabled" aria-disabled="true">Unavailable</span>
+                {% endif %}
+              </div>
+            </article>
           {% endfor %}
-          {% if lab.status != 'available' or not slots %}
-            {% set badge_text = 'Unavailable' %}
-            {% set badge_class = 'status--full' %}
-          {% elif remaining.count == 0 %}
-            {% set badge_text = 'Full today' %}
-            {% set badge_class = 'status--full' %}
-          {% elif remaining.count < 3 %}
-            {% set badge_text = 'Few slots' %}
-            {% set badge_class = 'status--few' %}
+        </section>
+      {% else %}
+        <div class="empty-state-card">
+          {% if active_view != 'all' or active_department or search_query %}
+            <h2>No labs match your filters</h2>
+            <p>Try another view or department from the left sidebar.</p>
           {% else %}
-            {% set badge_text = 'Open' %}
-            {% set badge_class = 'status--open' %}
+            <h2>No labs are available yet</h2>
+            <p>Check back when a lab schedule has been published.</p>
           {% endif %}
-          <article
-            class="lab-card"
-            data-open="{{ 'true' if today_remaining.count else 'false' }}"
-            data-search="{{ lab.name }} {{ lab.department or '' }} {{ lab.room }}"
-          >
-            <header>
-              <h2>{{ lab.name }}</h2>
-              <span class="status {{ badge_class }}">{{ badge_text }}</span>
-            </header>
-            <p>{{ lab.room }} &middot; {{ lab.department or "General" }} laboratory</p>
-            {% if remaining.count %}
-              <a class="lab-button lab-button-primary" href="{{ url_for('labs_pages.book_lab', lab_id=lab.id) }}">Reserve</a>
-            {% else %}
-              <span class="lab-button lab-button-muted" aria-disabled="true">See next available time</span>
-            {% endif %}
-          </article>
-        {% else %}
-          <p class="lab-empty">No labs are available.</p>
-        {% endfor %}
-      </section>
-      <p class="lab-empty lab-no-results" id="no-labs" hidden>No labs match your search.</p>
-    </div>
-  </section>
+        </div>
+      {% endif %}
+    </main>
+  </div>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script>
-  const labCards = [...document.querySelectorAll('.lab-card')];
-  const filters = [...document.querySelectorAll('.lab-filter')];
-  const search = document.getElementById('lab-search');
-  const noLabs = document.getElementById('no-labs');
-  let activeFilter = 'all';
-
-  function filterLabs() {
-    const term = search.value.trim().toLowerCase();
-    let visibleCount = 0;
-    labCards.forEach((card) => {
-      const matchesFilter = activeFilter === 'all' || card.dataset.open === 'true';
-      const matchesSearch = card.dataset.search.toLowerCase().includes(term);
-      card.hidden = !(matchesFilter && matchesSearch);
-      if (!card.hidden) visibleCount += 1;
-    });
-    noLabs.hidden = visibleCount > 0 || labCards.length === 0;
-  }
-
-  filters.forEach((button) => button.addEventListener('click', () => {
-    filters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
-    activeFilter = button.dataset.filter;
-    filterLabs();
-  }));
-  search.addEventListener('input', filterLabs);
-</script>
 {% endblock %}

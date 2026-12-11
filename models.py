@@ -72,6 +72,8 @@ class Lab(db.Model):
         server_default=text("'available'"),
     )
     room = db.Column(db.String(255), nullable=False)
+    supervisor = db.Column(db.String(255), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
 
     # Relationships
     slots = db.relationship("LabSlot", back_populates="lab", lazy=True)

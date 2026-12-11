@@ -5,16 +5,20 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-student.css') }}">
+<script src="{{ url_for('static', filename='app/js/labs.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
-<div class="lab-shell">
-  {% include "labs/_student_sidebar.html" %}
-  <section class="lab-content" aria-labelledby="bookings-title">
-    <div class="lab-inner">
-      <header class="lab-heading">
-        <h1 id="bookings-title">My bookings</h1>
-        <p>View and manage your upcoming lab reservations.</p>
+<div class="lab-container">
+  <div class="lab-workspace">
+    {% include "labs/_student_sidebar.html" %}
+
+    <main class="lab-content" aria-labelledby="bookings-title">
+      <header class="lab-header">
+        <div>
+          <h1 id="bookings-title">My bookings</h1>
+          <p>View and manage your upcoming lab reservations.</p>
+        </div>
       </header>
 
       {% with messages = get_flashed_messages(with_categories=true) %}
@@ -32,12 +36,15 @@
           {% for booking in bookings %}
             <article class="booking-card">
               <div class="booking-card-info">
-                <h2>{{ booking.slot.lab.name }}</h2>
-                <p>{{ booking.slot.date.strftime('%a %d %b %Y') }} &middot; {{ booking.slot.start_time.strftime('%H:%M') }}–{{ booking.slot.end_time.strftime('%H:%M') }}</p>
-                <p class="booking-room">Room {{ booking.slot.lab.room }}</p>
+                <div class="booking-card-heading">
+                  <h2>{{ booking.slot.lab.name }}</h2>
+                  <span class="status-badge status-reserved">Reserved</span>
+                </div>
+                <p>{{ booking.slot.date.strftime('%a, %d %b %Y') }} · {{ booking.slot.start_time.strftime('%H:%M') }}–{{ booking.slot.end_time.strftime('%H:%M') }}</p>
+                <p>Room {{ booking.slot.lab.room }} · {{ booking.slot.lab.department or 'General' }}</p>
               </div>
               <div class="booking-card-actions">
-                <a class="lab-button lab-button-outline" href="{{ url_for('labs_pages.lab_reservation_confirmed', reservation_id=booking.id) }}">View details</a>
+                <a class="btn-lab-primary" href="{{ url_for('labs_pages.lab_reservation_confirmed', reservation_id=booking.id) }}">View Details</a>
                 <form
                   method="post"
                   action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=booking.slot.lab_id, slot_id=booking.slot_id) }}"
@@ -45,20 +52,20 @@
                   data-confirm="Cancel your reservation for {{ booking.slot.lab.name }}?"
                 >
                   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                  <button type="submit" class="lab-button lab-button-danger">Cancel</button>
+                  <button type="submit" class="btn-lab-danger">Cancel</button>
                 </form>
               </div>
             </article>
           {% endfor %}
         </section>
       {% else %}
-        <section class="bookings-empty">
+        <section class="empty-state-card">
           <h2>No upcoming bookings</h2>
           <p>Reservations you make will appear here.</p>
-          <a class="lab-button lab-button-primary" href="{{ url_for('labs_pages.labs') }}">Browse labs</a>
+          <a class="btn-lab-primary" href="{{ url_for('labs_pages.labs') }}">Browse Labs</a>
         </section>
       {% endif %}
-    </div>
-  </section>
+    </main>
+  </div>
 </div>
 {% endblock %}

@@ -31,6 +31,10 @@
       <div><dt>Department</dt><dd>{{ lab.department or "Unassigned" }}</dd></div>
       <div><dt>Room</dt><dd>{{ lab.room }}</dd></div>
       <div><dt>Capacity</dt><dd>{{ lab.capacity }}</dd></div>
+      <div><dt>Supervisor</dt><dd>{{ lab.supervisor or "To be announced" }}</dd></div>
+      {% if lab.notes %}
+        <div><dt>Notes</dt><dd>{{ lab.notes }}</dd></div>
+      {% endif %}
       {% if slot %}
         <div><dt>Date</dt><dd>{{ slot.date.strftime('%a, %d %b %Y') }}</dd></div>
         <div><dt>Time</dt><dd>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</dd></div>
