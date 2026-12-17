@@ -109,6 +109,7 @@ def index():
 
 
 @auth_pages.route("/login", methods=["GET", "POST"])
+@csrf_protect
 def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
@@ -388,6 +389,7 @@ def resend_signup_otp():
 
 
 @auth_pages.post("/logout")
+@csrf_protect
 def logout():
     profile_id = session.get("profile_id")
     auth_token = session.get("auth_token")
@@ -407,6 +409,7 @@ def logout():
 
 
 @auth_pages.route("/forgot-password", methods=["GET", "POST"])
+@csrf_protect
 def forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
@@ -435,6 +438,7 @@ def forgot_password():
 
 
 @auth_pages.route("/verify-otp", methods=["GET", "POST"])
+@csrf_protect
 def verify_otp():
     profile_id = session.get("reset_profile_id")
     if not profile_id:
@@ -476,6 +480,7 @@ def verify_otp():
 
 
 @auth_pages.post("/resend-otp")
+@csrf_protect
 def resend_otp():
     profile_id = session.get("reset_profile_id")
     if not profile_id:
@@ -507,6 +512,7 @@ def resend_otp():
 
 
 @auth_pages.route("/reset-password", methods=["GET", "POST"])
+@csrf_protect
 def reset_password():
     profile_id = session.get("reset_profile_id")
     token = session.get("reset_session_token")

@@ -62,6 +62,7 @@
           </div>
         </a>
         <form class="logout-form" action="{{ url_for('auth_pages.logout') }}" method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
           <button class="logout-button" type="submit">Log out</button>
         </form>
       </div>

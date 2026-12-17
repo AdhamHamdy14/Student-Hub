@@ -17,7 +17,7 @@
       <div class="details-main">
         {% if item.image_url %}
         <div class="large-preview has-photo">
-          <img src="{{ url_for('static', filename=item.image_url) }}" alt="{{ item.item_name }}">
+          <img src="{{ image_source(item.image_url) }}" alt="{{ item.item_name }}">
         </div>
         {% else %}
         <div class="large-preview">

@@ -15,6 +15,7 @@
   </header>
 
   <form class="login-form" action="{{ url_for('auth_pages.login') }}" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="credentials">
       <div class="field">
         <div class="label-row">

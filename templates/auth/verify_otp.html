@@ -16,6 +16,7 @@
   </header>
 
   <form class="login-form" action="{{ url_for('auth_pages.verify_otp') }}" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <fieldset class="otp">
       <legend class="sr">6-digit verification code</legend>
       <input type="text" name="digits" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1" required autofocus>

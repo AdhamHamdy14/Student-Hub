@@ -1,6 +1,5 @@
 import os
 import re
-import uuid
 from datetime import datetime, timezone
 from hmac import compare_digest
 from urllib.parse import quote
@@ -17,11 +16,10 @@ from flask import (
     url_for,
 )
 from sqlalchemy import or_
-from werkzeug.utils import secure_filename
-
 from models import LostAndFound, Notification, db
 from services.csrf import csrf_token
 from services.roles import ADMIN_ROLE
+from services.uploads import ImageUploadError, InvalidImageError, save_image
 
 lost_found_pages = Blueprint("lost_found_pages", __name__)
 
@@ -34,7 +32,7 @@ CATEGORIES = [
 ]
 
 CATEGORY_ICONS = {c["slug"]: c["icon"] for c in CATEGORIES}
-ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
+
 STOPWORDS = {
     "the", "and", "for", "with", "from", "near", "inside", "hall", "building",
     "lost", "found", "item", "campus", "foe", "alexandria", "university",
@@ -125,17 +123,7 @@ def _check_csrf():
 
 
 def _save_uploaded_photo(file_storage) -> str | None:
-    if not file_storage or not file_storage.filename:
-        return None
-    filename = secure_filename(file_storage.filename)
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    if ext not in ALLOWED_EXTENSIONS:
-        return None
-    upload_dir = os.path.join(current_app.static_folder, "uploads", "lost_found")
-    os.makedirs(upload_dir, exist_ok=True)
-    unique_name = f"{uuid.uuid4().hex}.{ext}"
-    file_storage.save(os.path.join(upload_dir, unique_name))
-    return f"uploads/lost_found/{unique_name}"
+    return save_image(file_storage, "lost_found")
 
 
 def _delete_local_photo(image_url: str | None):
@@ -392,8 +380,9 @@ def create_item():
             )
 
         photo_file = request.files.get("photo")
-        image_url = _save_uploaded_photo(photo_file)
-        if photo_file and photo_file.filename and not image_url:
+        try:
+            image_url = _save_uploaded_photo(photo_file)
+        except InvalidImageError:
             flash("Photo must be a PNG, JPG, or WEBP image.", "error")
             return render_template(
                 "lost_found/report_form.html",
@@ -403,6 +392,9 @@ def create_item():
                 account_whatsapp=account_whatsapp,
                 form_data=request.form,
             )
+        except ImageUploadError as exc:
+            image_url = None
+            flash(f"{exc} The report will be published without an image.", "error")
 
         new_item = LostAndFound(
             profile_id=g.current_user.id,
@@ -487,8 +479,9 @@ def edit_item(item_id: int):
 
         photo_file = request.files.get("photo")
         if photo_file and photo_file.filename:
-            new_image_url = _save_uploaded_photo(photo_file)
-            if not new_image_url:
+            try:
+                new_image_url = _save_uploaded_photo(photo_file)
+            except InvalidImageError:
                 flash("Photo must be a PNG, JPG, or WEBP image.", "error")
                 return render_template(
                     "lost_found/report_form.html",
@@ -498,8 +491,12 @@ def edit_item(item_id: int):
                     account_whatsapp=account_whatsapp,
                     form_data=request.form,
                 )
-            _delete_local_photo(item.image_url)
-            item.image_url = new_image_url
+            except ImageUploadError as exc:
+                flash(f"{exc} The existing image will be kept.", "error")
+                new_image_url = None
+            if new_image_url:
+                _delete_local_photo(item.image_url)
+                item.image_url = new_image_url
 
         item.item_name = item_name
         item.category = category

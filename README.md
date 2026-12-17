@@ -7,12 +7,15 @@ features for events, labs, a used-items marketplace, and lost-and-found reports.
 ## Current features
 
 - Student registration with university email verification and password recovery.
-- Dashboards and permissions for students, teaching assistants, event managers,
-  and admins.
+- Role-based dashboards and permissions for Students, Teaching Assistants,
+  Event Organizers, and Admins.
 - Event browsing, registration, reminders, and event management.
-- Lab browsing and management for admins and department-specific TAs. Student
-  lab booking is not currently implemented.
+- Student lab reservation flow: browse labs, view remaining seats, book one
+  slot per lab, and view or cancel bookings.
+- Lab management for admins and department-specific TAs.
 - Used-item and lost-and-found posts with search, filters, and owner controls.
+- Responsive mobile navigation and layouts.
+- CSRF protection across authentication and core create/update/action forms.
 - Admin account management, including verified signups, alphabetical sorting,
   search, role filtering, and protected account deletion.
 - Read-only department and University ID profile details, versioned CSS/JS
@@ -44,6 +47,11 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 Put the generated value in `.env` as `SECRET_KEY=<generated-value>`. Keep it
 private and stable across deployments; changing it signs out existing sessions.
+
+For image uploads, configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and
+optionally `SUPABASE_STORAGE_BUCKET` (defaults to `student-hub`) in production.
+The configured bucket should allow public reads. Local development can fall back
+to the project static upload folders when Supabase Storage is not configured.
 
 For student sign-up verification and password-reset emails, set `MAIL_EMAIL` to
 a Gmail or Outlook sender account and `MAIL_APP_PASSWORD` to that account's app

@@ -98,11 +98,17 @@ app.add_url_rule("/lost-found", endpoint="lost_found", view_func=app.view_functi
 
 @app.context_processor
 def inject_template_helpers():
+    def image_source(image_url):
+        if isinstance(image_url, str) and image_url.startswith(("http://", "https://")):
+            return image_url
+        return url_for("static", filename=image_url) if image_url else ""
+
     return {
         "csrf_token": csrf_token,
         "role_label": role_label,
         "admin_role": ADMIN_ROLE,
         "event_manager_role": EVENT_MANAGER_ROLE,
+        "image_source": image_source,
     }
 
 

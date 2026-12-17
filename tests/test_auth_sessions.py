@@ -67,9 +67,12 @@ class AuthenticationSessionTests(unittest.TestCase):
 
     @staticmethod
     def login(client, password="password123", email="student@example.com"):
+        client.get("/login")
+        with client.session_transaction() as auth_session:
+            csrf = auth_session["_csrf_token"]
         return client.post(
             "/login",
-            data={"email": email, "password": password},
+            data={"email": email, "password": password, "_csrf_token": csrf},
         )
 
     @staticmethod
@@ -448,7 +451,8 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn("no-store", protected_page.headers["Cache-Control"])
         protected_page.close()
 
-        logout_response = client.post("/logout")
+        csrf = self.csrf_token(client, "/")
+        logout_response = client.post("/logout", data={"_csrf_token": csrf})
         self.assertEqual(logout_response.status_code, 302)
         self.assertIn("no-store", logout_response.headers["Cache-Control"])
         logout_response.close()
@@ -757,10 +761,11 @@ class AuthenticationSessionTests(unittest.TestCase):
 
     def test_password_reset_sends_15_minute_otp_and_updates_password_hash(self):
         client = app.test_client()
+        csrf = self.csrf_token(client, "/forgot-password")
         with patch("routes.auth_pages.send_password_reset_email") as send_email:
             response = client.post(
                 "/forgot-password",
-                data={"email": "student@example.com"},
+                data={"email": "student@example.com", "_csrf_token": csrf},
             )
 
         self.assertEqual(response.status_code, 302)
@@ -776,7 +781,7 @@ class AuthenticationSessionTests(unittest.TestCase):
             self.assertGreater(seconds_remaining, 890)
             self.assertLessEqual(seconds_remaining, 900)
 
-        response = client.post("/verify-otp", data={"digits": list(otp)})
+        response = client.post("/verify-otp", data={"digits": list(otp), "_csrf_token": csrf})
         self.assertEqual(response.status_code, 302)
 
         with app.app_context():
@@ -786,7 +791,7 @@ class AuthenticationSessionTests(unittest.TestCase):
         new_password = "ChangedPass123!"
         response = client.post(
             "/reset-password",
-            data={"password": new_password, "confirm": new_password},
+            data={"password": new_password, "confirm": new_password, "_csrf_token": csrf},
         )
         self.assertEqual(response.status_code, 302)
 
