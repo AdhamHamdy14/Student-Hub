@@ -79,17 +79,16 @@
             <span aria-hidden="true">☰</span><span>Filters</span>
           </button>
         </div>
-        <header class="page-head workspace-header">
+        <header class="page-head workspace-header page-header-row">
           <div class="titles">
             <h1>Manage Events</h1>
             <p>Create and manage workshops, hackathons, and club activities at FOE-AU.</p>
           </div>
           <div class="head-actions workspace-header-actions">
-            <label class="search workspace-search">
+            <label class="search workspace-search page-header-search">
               <span aria-hidden="true">⌕</span>
-              <input type="search" id="event-search" class="workspace-search-input" placeholder="Search events, organizers, or locations..." aria-label="Search events">
+              <input type="search" id="event-search" class="workspace-search-input page-header-search-input" placeholder="Search events, organizers, or locations..." aria-label="Search events">
             </label>
-            <a class="btn btn-primary add-event" href="{{ url_for('event_management_pages.new_event') }}">+ Add event</a>
           </div>
         </header>
 

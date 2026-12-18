@@ -63,13 +63,13 @@
           <span aria-hidden="true">☰</span><span>Filters</span>
         </button>
       </div>
-      <div class="lf-header">
+      <div class="lf-header page-header-row">
         <div>
           <h1 class="lf-title">Campus Lost &amp; Found</h1>
           <p class="lf-subtitle">Report lost or found belongings across FOE-AU and coordinate handover directly via WhatsApp.</p>
         </div>
 
-        <form method="get" action="{{ url_for('lost_found_pages.lost_found') }}" class="lf-search-form">
+        <form method="get" action="{{ url_for('lost_found_pages.lost_found') }}" class="lf-search-form page-header-search">
           <input type="hidden" name="view" value="{{ active_view }}">
           {% if active_category %}
           <input type="hidden" name="category" value="{{ active_category }}">
@@ -79,7 +79,7 @@
             type="search"
             name="q"
             value="{{ search_query }}"
-            class="lf-search-input"
+            class="lf-search-input page-header-search-input"
             placeholder="Search university ID, keys, USB..."
           >
         </form>

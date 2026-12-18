@@ -72,7 +72,7 @@
 
         <div class="field-group">
           <label for="category" class="field-label">Category *</label>
-          <select id="category" name="category" class="field-input" required>
+          <select id="category" name="category" class="field-input" data-custom-select required>
             {% for cat in categories %}
             <option value="{{ cat.slug }}" {% if current_category == cat.slug %}selected{% endif %}>
               {{ cat.icon }} {{ cat.label }}

@@ -86,17 +86,16 @@
             <span aria-hidden="true">☰</span><span>Filters</span>
           </button>
         </div>
-        <header class="page-head workspace-header">
+        <header class="page-head workspace-header page-header-row">
           <div class="titles">
             <h1>Manage Labs</h1>
             <p>Add labs and manage their details and available slots.</p>
           </div>
           <div class="head-actions workspace-header-actions">
-            <label class="lab-search workspace-search">
+            <label class="lab-search workspace-search page-header-search">
               <span aria-hidden="true">⌕</span>
-              <input id="lab-search" class="workspace-search-input" type="search" placeholder="Search labs..." aria-label="Search labs">
+              <input id="lab-search" class="workspace-search-input page-header-search-input" type="search" placeholder="Search labs..." aria-label="Search labs">
             </label>
-            <a class="btn btn-primary add-btn" href="{{ url_for('labs_pages.new_lab') }}">+ Add lab</a>
           </div>
         </header>
 

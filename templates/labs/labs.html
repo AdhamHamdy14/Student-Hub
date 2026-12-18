@@ -75,13 +75,13 @@
           <span aria-hidden="true">☰</span><span>Filters</span>
         </button>
       </div>
-      <header class="ev-header workspace-header">
+      <header class="ev-header workspace-header page-header-row">
         <div>
           <h1 id="page-title" class="ev-title">Labs &amp; Reservations</h1>
           <p class="ev-subtitle">Browse lab facilities and reserve one available time slot per lab.</p>
         </div>
 
-        <form method="get" action="{{ url_for('labs_pages.labs') }}" class="ev-search-box workspace-search">
+        <form method="get" action="{{ url_for('labs_pages.labs') }}" class="ev-search-box workspace-search page-header-search">
           <input type="hidden" name="view" value="{{ active_view }}">
           {% if active_department %}
             <input type="hidden" name="department" value="{{ active_department }}">
@@ -93,7 +93,7 @@
             id="labSearchInput"
             name="q"
             value="{{ search_query }}"
-            class="ev-search-input workspace-search-input"
+            class="ev-search-input workspace-search-input page-header-search-input"
             placeholder="Search labs, departments, rooms..."
             aria-label="Search labs"
           >

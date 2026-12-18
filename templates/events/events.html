@@ -66,13 +66,13 @@
           <span aria-hidden="true">☰</span><span>Filters</span>
         </button>
       </div>
-      <header class="ev-header workspace-header">
+      <header class="ev-header workspace-header page-header-row">
         <div>
           <h1 class="ev-title">Campus Events &amp; Workshops</h1>
           <p class="ev-subtitle">Discover student chapter workshops, technical talks, and competitions at FOE-AU.</p>
         </div>
 
-        <form method="get" action="{{ url_for('events_pages.events') }}" class="ev-search-box workspace-search">
+        <form method="get" action="{{ url_for('events_pages.events') }}" class="ev-search-box workspace-search page-header-search">
           <input type="hidden" name="view" value="{{ active_view }}">
           {% if active_category %}
           <input type="hidden" name="category" value="{{ active_category }}">
@@ -83,7 +83,7 @@
             id="eventSearchInput"
             name="q"
             value="{{ search_query }}"
-            class="ev-search-input workspace-search-input"
+            class="ev-search-input workspace-search-input page-header-search-input"
             placeholder="Search events, organizers, rooms..."
             aria-label="Search events"
           >

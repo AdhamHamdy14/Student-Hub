@@ -39,6 +39,173 @@ function initializeMobileNavigation() {
 
 document.addEventListener("DOMContentLoaded", initializeMobileNavigation);
 
+function initializeCustomDropdowns() {
+  const dropdowns = [...document.querySelectorAll("select[data-custom-select]")];
+  if (!dropdowns.length) return;
+
+  const closeDropdown = (dropdown) => {
+    const trigger = dropdown.querySelector(".custom-dropdown-trigger");
+    const menu = dropdown.querySelector(".custom-dropdown-menu");
+    if (!trigger || !menu) return;
+    menu.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+  };
+
+  dropdowns.forEach((select) => {
+    if (select.closest(".custom-dropdown")) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "custom-dropdown";
+    select.parentNode.insertBefore(wrapper, select);
+    wrapper.appendChild(select);
+
+    select.classList.add("custom-select-native", "custom-dropdown-native");
+    select.tabIndex = -1;
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "custom-dropdown-trigger field-input";
+    trigger.id = `${select.id || "custom-select"}-trigger`;
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+
+    const triggerText = document.createElement("span");
+    triggerText.className = "custom-dropdown-text";
+    const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    chevron.setAttribute("viewBox", "0 0 24 24");
+    chevron.setAttribute("aria-hidden", "true");
+    chevron.classList.add("custom-dropdown-chevron");
+    chevron.innerHTML = '<path d="m6 9 6 6 6-6"></path>';
+    trigger.append(triggerText, chevron);
+
+    const menu = document.createElement("div");
+    menu.className = "custom-dropdown-menu";
+    menu.setAttribute("role", "listbox");
+    menu.id = `${trigger.id}-menu`;
+    trigger.setAttribute("aria-controls", menu.id);
+    menu.hidden = true;
+
+    wrapper.append(trigger, menu);
+
+    const labels = select.labels ? [...select.labels] : [];
+    labels.forEach((label) => label.setAttribute("for", trigger.id));
+
+    let activeIndex = 0;
+    const options = [...select.options].map((option) => {
+      const item = document.createElement("div");
+      item.className = "custom-dropdown-option";
+      item.setAttribute("role", "option");
+      item.dataset.value = option.value;
+      item.textContent = option.textContent.replace(/\s+/g, " ").trim();
+      menu.appendChild(item);
+      return item;
+    });
+
+    const sync = (focusOption = false) => {
+      const selectedIndex = select.selectedIndex;
+      activeIndex = selectedIndex >= 0 ? selectedIndex : 0;
+      triggerText.textContent =
+        selectedIndex >= 0
+          ? select.options[selectedIndex].textContent.replace(/\s+/g, " ").trim()
+          : "";
+      options.forEach((option, index) => {
+        const selected = index === selectedIndex;
+        option.classList.toggle("is-selected", selected);
+        option.classList.toggle("is-active", focusOption && index === activeIndex);
+        option.setAttribute("aria-selected", String(selected));
+        option.tabIndex = -1;
+      });
+      wrapper.classList.toggle("is-invalid", false);
+      trigger.removeAttribute("aria-invalid");
+    };
+
+    const open = (focusIndex = select.selectedIndex >= 0 ? select.selectedIndex : 0) => {
+      menu.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      activeIndex = Math.max(0, Math.min(focusIndex, options.length - 1));
+      options.forEach((option, index) => {
+        option.classList.toggle("is-active", index === activeIndex);
+      });
+      options[activeIndex]?.scrollIntoView({ block: "nearest" });
+    };
+
+    const choose = (index) => {
+      if (!options[index]) return;
+      select.selectedIndex = index;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      sync();
+      closeDropdown(wrapper);
+      trigger.focus();
+    };
+
+    trigger.addEventListener("click", () => {
+      if (menu.hidden) open();
+      else closeDropdown(wrapper);
+    });
+
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        open(activeIndex + (event.key === "ArrowDown" ? 1 : -1));
+        options[activeIndex]?.focus();
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        open();
+      }
+      if (event.key === "Escape") closeDropdown(wrapper);
+    });
+
+    options.forEach((option, index) => {
+      option.tabIndex = -1;
+      option.addEventListener("mousedown", (event) => event.preventDefault());
+      option.addEventListener("click", () => choose(index));
+      option.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          activeIndex = (activeIndex + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+          options.forEach((item, itemIndex) => item.classList.toggle("is-active", itemIndex === activeIndex));
+          options[activeIndex]?.focus();
+        } else if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          choose(activeIndex);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          closeDropdown(wrapper);
+          trigger.focus();
+        }
+      });
+    });
+
+    select.addEventListener("change", sync);
+    sync();
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    document.querySelectorAll(".custom-dropdown").forEach((dropdown) => {
+      if (!dropdown.contains(event.target)) closeDropdown(dropdown);
+    });
+  });
+
+  document.querySelectorAll("form").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      const invalidSelect = [...form.querySelectorAll("select[data-custom-select][required]")]
+        .find((select) => !select.value);
+      if (!invalidSelect) return;
+      event.preventDefault();
+      const wrapper = invalidSelect.closest(".custom-dropdown");
+      wrapper?.classList.add("is-invalid");
+      const trigger = wrapper?.querySelector(".custom-dropdown-trigger");
+      trigger?.setAttribute("aria-invalid", "true");
+      trigger?.focus();
+      trigger?.click();
+    });
+  });
+}
+
+document.addEventListener("DOMContentLoaded", initializeCustomDropdowns);
+
 function initializeConfirmationModal() {
   const modal = document.getElementById("confirmation-modal");
   const title = document.getElementById("confirmation-title");
