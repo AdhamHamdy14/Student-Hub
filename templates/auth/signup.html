@@ -17,34 +17,35 @@
     To request a correction, please contact an administrator.
   </p>
 
-  <form class="login-form" action="{{ url_for('auth_pages.signup') }}" method="post">
+  <form class="login-form" id="signupForm" action="{{ url_for('auth_pages.signup') }}" method="post">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="credentials">
       <div class="field">
         <label for="signup-name">Name</label>
-        <input id="signup-name" name="name" type="text" maxlength="255" autocomplete="name" required>
+        <input id="signup-name" name="name" type="text" maxlength="255" autocomplete="name" value="{{ form_data.get('name', '') }}" required>
       </div>
       <div class="field">
         <label for="signup-email">University email</label>
-        <input id="signup-email" name="email" type="email" maxlength="255" autocomplete="email" required>
+        <input id="signup-email" name="email" type="email" maxlength="255" autocomplete="email" value="{{ form_data.get('email', '') }}" required>
       </div>
       <div class="field">
         <label for="signup-password">Password</label>
-        <input id="signup-password" name="password" type="password" autocomplete="new-password" required>
-        <small class="field-help">At least 8 characters and one number or symbol.</small>
+        <input id="signup-password" name="password" type="password" autocomplete="new-password" aria-describedby="signup-password-help signup-password-error" required>
+        <small class="field-help" id="signup-password-help">At least 8 characters and one number or symbol.</small>
+        <p class="field-error" id="signup-password-error" role="alert" hidden></p>
       </div>
       <div class="field">
         <label for="signup-department">Department</label>
         <select id="signup-department" name="department" required>
-          <option value="">Choose your department</option>
+          <option value="" {% if not form_data.get('department') %}selected{% endif %}>Choose your department</option>
           {% for code, label in departments %}
-            <option value="{{ code }}">{{ label }}</option>
+            <option value="{{ code }}" {% if form_data.get('department') == code %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="field">
         <label for="signup-student-id">University ID</label>
-        <input id="signup-student-id" name="student_id" type="text" maxlength="255" autocomplete="off" required>
+        <input id="signup-student-id" name="student_id" type="text" maxlength="255" autocomplete="off" value="{{ form_data.get('student_id', '') }}" required>
       </div>
     </div>
     <button class="btn-primary" type="submit">Continue</button>
@@ -54,4 +55,8 @@
     Already have an account?
     <a href="{{ url_for('auth_pages.login') }}">Log in</a>
   </p>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='app/js/signup.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}

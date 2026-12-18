@@ -130,7 +130,13 @@ class LabReservation(db.Model):
         default=utc_now,
         server_default=db.func.current_timestamp(),
     )
-    reminder_sent_at = db.Column(db.DateTime, nullable=True)
+    reminder_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    reminder_sent_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
         Index(

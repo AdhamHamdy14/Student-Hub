@@ -38,6 +38,23 @@
   font-weight: 600;
 }
 
+.otp-error,
+.otp-help {
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.otp-error {
+  margin-top: -16px;
+  color: #b91c1c;
+}
+
+.otp-help {
+  margin-top: -18px;
+  color: var(--muted);
+}
+
 .resend {
   display: flex;
   justify-content: center;
@@ -119,6 +136,11 @@
 }
 
 @media (max-width: 768px) {
+  .otp-error,
+  .otp-help {
+    margin-top: -6px;
+  }
+
   .btn-secondary {
     height: 46px;
     min-height: 46px;

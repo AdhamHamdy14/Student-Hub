@@ -33,6 +33,7 @@ from routes.profile_pages import profile_pages
 from routes.reminders_pages import reminders_pages
 from routes.used_items_pages import used_items_pages
 from services.csrf import csrf_token
+from services.notifications import notification_view_data
 from services.roles import ADMIN_ROLE, EVENT_MANAGER_ROLE, role_label
 
 load_dotenv()
@@ -103,6 +104,14 @@ def inject_template_helpers():
             return url_for("profile_pages.photo", filename=image_url)
         return url_for("static", filename=image_url)
 
+    user = getattr(g, "current_user", None)
+    if user:
+        notification_items, unread_notification_count = notification_view_data(
+            user.id
+        )
+    else:
+        notification_items, unread_notification_count = [], 0
+
     return {
         "csrf_token": csrf_token,
         "role_label": role_label,
@@ -111,6 +120,8 @@ def inject_template_helpers():
         "image_source": image_source,
         "asset_version": ASSET_VERSION,
         "vapid_public_key": app.config.get("VAPID_PUBLIC_KEY") or "",
+        "notification_items": notification_items,
+        "unread_notification_count": unread_notification_count,
     }
 
 

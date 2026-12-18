@@ -159,16 +159,20 @@ def login():
 @csrf_protect
 def signup():
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip().lower()
+        form_data = {
+            field: request.form.get(field, "")
+            for field in ("name", "email", "department", "student_id")
+        }
+        name = form_data["name"].strip()
+        email = form_data["email"].strip().lower()
         password = request.form.get("password", "")
-        department = request.form.get("department", "").strip()
-        student_id = request.form.get("student_id", "").strip()
+        department = form_data["department"].strip()
+        student_id = form_data["student_id"].strip()
         valid_departments = {code for code, _ in FOE_DEPARTMENTS}
 
         if not name or len(name) > 255:
             flash("Enter your name (255 characters or fewer).", "error")
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
         if (
             len(email) > 255
             or re.fullmatch(
@@ -180,19 +184,19 @@ def signup():
                 f"Use a valid email ending in @{SIGNUP_EMAIL_DOMAIN}.",
                 "error",
             )
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
         if not password_meets_policy(password):
             flash("Password must be at least 8 characters with 1 number or symbol.", "error")
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
         if department not in valid_departments:
             flash("Choose a valid department.", "error")
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
         if not student_id or len(student_id) > 255:
             flash(
                 "University ID is required and must be 255 characters or fewer.",
                 "error",
             )
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
         now = utc_now()
         expired_signups = PendingSignup.query.filter(
             PendingSignup.expires_at <= now
@@ -203,14 +207,14 @@ def signup():
             func.lower(Profile.primary_email) == email
         ).first():
             flash("An account with this email already exists. Please log in.", "error")
-            return redirect(url_for("auth_pages.login"))
+            return _render_signup(form_data)
         if Profile.query.filter_by(student_id=student_id).first():
             flash("An account with that University ID already exists.", "error")
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
         pending_id = PendingSignup.query.filter_by(student_id=student_id).first()
         if pending_id and pending_id.email != email:
             flash("A signup with that University ID is already pending.", "error")
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
 
         pending = PendingSignup.query.filter_by(email=email).first()
         if pending and now - pending.requested_at < SIGNUP_OTP_RESEND_COOLDOWN:
@@ -234,10 +238,10 @@ def signup():
                 func.lower(Profile.primary_email) == email
             ).first():
                 flash("An account with this email already exists. Please log in.", "error")
-                return redirect(url_for("auth_pages.login"))
+                return _render_signup(form_data)
             if Profile.query.filter_by(student_id=student_id).first():
                 flash("An account with that University ID already exists.", "error")
-                return redirect(url_for("auth_pages.signup"))
+                return _render_signup(form_data)
             raise
 
         session["signup_email"] = email
@@ -247,12 +251,20 @@ def signup():
             current_app.logger.exception("Failed to send a signup verification email.")
             session.pop("signup_email", None)
             flash("Unable to send the verification email. Please try again later.", "error")
-            return redirect(url_for("auth_pages.signup"))
+            return _render_signup(form_data)
 
         flash("A verification code has been sent to your university email.", "success")
         return redirect(url_for("auth_pages.verify_signup_otp"))
 
-    return render_template("auth/signup.html", departments=FOE_DEPARTMENTS)
+    return _render_signup()
+
+
+def _render_signup(form_data=None):
+    return render_template(
+        "auth/signup.html",
+        departments=FOE_DEPARTMENTS,
+        form_data=form_data or {},
+    )
 
 
 def _prepare_signup_verification(pending):

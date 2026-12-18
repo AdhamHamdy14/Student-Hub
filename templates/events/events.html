@@ -16,6 +16,11 @@
       <div class="ev-sidebar-top workspace-sidebar-top">
         <div class="sidebar-group">
           <div class="sidebar-heading">Event Views</div>
+          <a href="{{ url_for('events_pages.events', view='open', category=active_category, q=search_query) }}"
+             class="sidebar-item {% if active_view == 'open' %}active{% endif %}">
+            <span class="sidebar-item-left"><span>🟢</span><span>Open Spots</span></span>
+            <span class="sidebar-count">{{ counts.open }}</span>
+          </a>
           <a href="{{ url_for('events_pages.events', view='all', category=active_category, q=search_query) }}"
              class="sidebar-item {% if active_view == 'all' %}active{% endif %}">
             <span class="sidebar-item-left"><span>📋</span><span>All Events</span></span>
@@ -30,11 +35,6 @@
              class="sidebar-item {% if active_view == 'starred' %}active{% endif %}">
             <span class="sidebar-item-left"><span>⭐</span><span>Starred Events</span></span>
             <span class="sidebar-count">{{ counts.starred }}</span>
-          </a>
-          <a href="{{ url_for('events_pages.events', view='open', category=active_category, q=search_query) }}"
-             class="sidebar-item {% if active_view == 'open' %}active{% endif %}">
-            <span class="sidebar-item-left"><span>🟢</span><span>Open Spots</span></span>
-            <span class="sidebar-count">{{ counts.open }}</span>
           </a>
           <a href="{{ url_for('events_pages.events', view='ended', category=active_category, q=search_query) }}"
              class="sidebar-item {% if active_view == 'ended' %}active{% endif %}">
@@ -187,29 +187,15 @@
               </form>
 
               {% if item.is_registered %}
-                <a href="{{ url_for('events_pages.event_details', event_id=ev.id) }}" class="btn-event-secondary">
+                <a href="{{ url_for('events_pages.event_details', event_id=ev.id) }}" class="btn-event-secondary event-card-cta">
                   <span>View Details</span>
                 </a>
-                {% if not item.is_ended %}
-                <form
-                  action="{{ url_for('events_pages.cancel_registration', event_id=ev.id) }}"
-                  method="post"
-                  class="inline-form js-confirm-form"
-                  data-confirm="Cancel your registration for {{ ev.event_name }}?"
-                  data-confirm-title="Cancel registration?"
-                  data-confirm-ok="Cancel registration"
-                  data-confirm-variant="primary"
-                >
-                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                  <button type="submit" class="btn-event-cancel-sm">Cancel</button>
-                </form>
-                {% endif %}
               {% elif item.is_ended or not item.is_open %}
-                <a href="{{ url_for('events_pages.event_details', event_id=ev.id) }}" class="btn-event-secondary">
+                <a href="{{ url_for('events_pages.event_details', event_id=ev.id) }}" class="btn-event-secondary event-card-cta">
                   <span>View Details</span>
                 </a>
               {% else %}
-                <a href="{{ url_for('events_pages.event_details', event_id=ev.id) }}" class="btn-event-primary">
+                <a href="{{ url_for('events_pages.event_details', event_id=ev.id) }}" class="btn-event-primary event-card-cta">
                   <span>View &amp; Register</span>
                   <svg class="btn-icon"><use href="#arrow"></use></svg>
                 </a>

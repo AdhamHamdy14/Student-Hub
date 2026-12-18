@@ -18,6 +18,13 @@
           <div class="sidebar-group">
             <div class="sidebar-heading">Event Management</div>
             <a
+              href="{{ url_for('event_management_pages.index', view='open', category=active_category) }}"
+              class="sidebar-item{% if active_view == 'open' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🟢</span><span>Open Spots</span></span>
+              <span class="sidebar-count">{{ counts.open }}</span>
+            </a>
+            <a
               href="{{ url_for('event_management_pages.index', view='all', category=active_category) }}"
               class="sidebar-item{% if active_view == 'all' %} active{% endif %}"
             >
@@ -37,13 +44,6 @@
             >
               <span class="sidebar-item-left"><span aria-hidden="true">⭐</span><span>Starred Events</span></span>
               <span class="sidebar-count">{{ counts.starred }}</span>
-            </a>
-            <a
-              href="{{ url_for('event_management_pages.index', view='open', category=active_category) }}"
-              class="sidebar-item{% if active_view == 'open' %} active{% endif %}"
-            >
-              <span class="sidebar-item-left"><span aria-hidden="true">🟢</span><span>Open Spots</span></span>
-              <span class="sidebar-count">{{ counts.open }}</span>
             </a>
             <a
               href="{{ url_for('event_management_pages.index', view='ended', category=active_category) }}"

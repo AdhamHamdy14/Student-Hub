@@ -211,9 +211,19 @@
 
 .dashboard-panels {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+}
+
+.notification-panel {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .notification-panel {
+    display: none;
+  }
 }
 
 .dashboard-panel {
@@ -517,9 +527,33 @@
 }
 
 .notifs {
+  box-sizing: border-box;
+  max-height: 210px;
+  overflow-y: auto;
   padding: 8px 18px 14px;
   display: flex;
   flex-direction: column;
+  scroll-behavior: smooth;
+  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-width: thin;
+}
+
+.notifs::-webkit-scrollbar {
+  width: 7px;
+}
+
+.notifs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.notifs::-webkit-scrollbar-thumb {
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+
+.notifs::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 .notif {
@@ -657,6 +691,10 @@
   .notifs {
     padding-right: 13px;
     padding-left: 13px;
+  }
+
+  .notifs {
+    max-height: 220px;
   }
 
   .schedule-item {

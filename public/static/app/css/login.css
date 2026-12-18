@@ -75,6 +75,17 @@
   line-height: 18px;
 }
 
+.field-error {
+  margin-top: -6px;
+  padding: 8px 10px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .signup-notice {
   padding: 12px 14px;
   color: #9a3412;

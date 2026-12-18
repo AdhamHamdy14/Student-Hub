@@ -239,14 +239,27 @@
 
 .event-actions {
   display: flex;
+  flex: 1 1 190px;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
+  min-width: 184px;
+  justify-content: flex-end;
 }
 
 .star-event-form,
 .inline-form {
   margin: 0;
+}
+
+.event-actions > .star-event-form {
+  flex: 0 0 auto;
+}
+
+.event-card-cta {
+  box-sizing: border-box;
+  flex: 1 1 120px;
+  min-width: 120px;
+  min-height: 36px;
 }
 
 .btn-event-star {
@@ -323,24 +336,6 @@
 
 .btn-event-secondary:hover {
   background-color: #f9fafb;
-}
-
-/* Red Cancel Registration Buttons */
-.btn-event-cancel-sm {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 8px 11px;
-  border-radius: 10px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.btn-event-cancel-sm:hover {
-  background-color: #fee2e2;
-  border-color: #fca5a5;
 }
 
 .btn-event-cancel {
@@ -650,9 +645,31 @@
 
 .confirmation-actions {
   display: flex;
+  align-items: center;
   gap: 10px;
   justify-content: center;
   flex-wrap: wrap;
+}
+
+.confirmation-actions > form {
+  display: inline-flex;
+  align-items: stretch;
+  margin: 0;
+}
+
+.confirmation-actions .btn-event-primary,
+.confirmation-actions .btn-event-cancel,
+.confirmation-actions .btn-disabled {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+  border-radius: 10px;
 }
 
 @media (max-width: 1150px) {

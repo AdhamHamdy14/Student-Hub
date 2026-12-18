@@ -37,7 +37,9 @@ def _reserved_counts_map() -> dict[int, int]:
 
 @events_pages.route("/events")
 def events():
-    view_filter = request.args.get("view", "all").strip().lower()
+    view_filter = request.args.get("view", "open").strip().lower()
+    if view_filter not in {"all", "registered", "starred", "open", "ended"}:
+        view_filter = "open"
     category_filter = request.args.get("category", "").strip()
     search_query = request.args.get("q", "").strip()
     now = datetime.now()
@@ -66,7 +68,12 @@ def events():
         seats_left = max(0, ev.capacity - reserved_count) if ev.capacity is not None else None
 
         is_full = seats_left is not None and seats_left <= 0
-        is_open = (not is_ended) and ev.registration_status == "open" and (not is_full)
+        is_open = (
+            not is_ended
+            and not is_registered
+            and ev.registration_status == "open"
+            and not is_full
+        )
         is_low_seats = (
             (not is_ended)
             and ev.registration_status == "open"

@@ -4,7 +4,6 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/home.css') }}?v={{ asset_version }}">
-<script src="{{ url_for('static', filename='app/js/home.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -131,21 +130,23 @@
       <header class="dashboard-panel-head">
         <div class="notification-heading">
           <h2>{% if dashboard_role == "admin" %}System Alerts{% else %}Notifications{% endif %}</h2>
-          <span class="new-badge" id="notifUnreadBadge" {% if unread_count == 0 %}hidden{% endif %}>{{ unread_count }} new</span>
+          <span class="new-badge notification-unread-badge" id="notifUnreadBadge" {% if unread_notification_count == 0 %}hidden{% endif %}>{{ unread_notification_count }} new</span>
         </div>
         <button
           type="button"
           class="mark-read"
           id="markAllReadBtn"
+          data-mark-all-notifications-read
           data-url="{{ url_for('home_pages.mark_all_notifications_read') }}"
           data-csrf="{{ csrf_token() }}"
-          {% if unread_count == 0 %}disabled{% endif %}
+          {% if unread_notification_count == 0 %}disabled{% endif %}
         >Mark all as read</button>
       </header>
+      <p class="notification-action-status dashboard-notification-action-status" id="dashboardNotificationActionStatus" role="status" aria-live="polite" hidden></p>
 
       <div class="notifs" id="notificationsList">
-        {% for notification in notifications %}
-        <article class="notif {{ notification.accent_class }} {% if notification.is_read %}is-read{% endif %}">
+        {% for notification in notification_items %}
+        <article class="notif notification-item {{ notification.accent_class }} {% if notification.is_read %}is-read{% endif %}">
           <div class="notif-top">
             <h3 class="notif-title">
               {% if notification.url %}

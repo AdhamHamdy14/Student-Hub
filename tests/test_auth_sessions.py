@@ -1,11 +1,12 @@
 import os
 import time
 import unittest
-from datetime import date, datetime, time as time_of_day, timedelta
+from datetime import UTC, date, datetime, time as time_of_day, timedelta
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
+from zoneinfo import ZoneInfo
 
 from werkzeug.datastructures import FileStorage
 from pywebpush import WebPushException
@@ -171,6 +172,58 @@ class AuthenticationSessionTests(unittest.TestCase):
                     self.assertIn(b"1 / 2 registered", response.data)
                 elif email == "admin@example.com":
                     self.assertIn(b"1 lab booking", response.data)
+
+    def test_authenticated_pages_render_current_users_notification_overlay(self):
+        with app.app_context():
+            other_profile = Profile(
+                id=2,
+                name="Other Student",
+                primary_email="other-student@example.com",
+                password_hash=generate_password_hash("password123"),
+                department="Testing",
+            )
+            db.session.add_all(
+                [
+                    other_profile,
+                    Notification(
+                        profile_id=1,
+                        title="Your new notification",
+                        description="A notification for the signed-in student.",
+                        url="/events",
+                    ),
+                    Notification(
+                        profile_id=1,
+                        title="Previously read notification",
+                        description="This one should not affect the unread count.",
+                        is_read=True,
+                    ),
+                    Notification(
+                        profile_id=2,
+                        title="Another student's notification",
+                        description="This must not appear in the signed-in student's overlay.",
+                    ),
+                ]
+            )
+            db.session.commit()
+
+        client = app.test_client()
+        self.login(client)
+        labs_page = client.get("/labs")
+
+        self.assertEqual(labs_page.status_code, 200)
+        self.assertIn(b'id="notification-overlay"', labs_page.data)
+        self.assertIn(b"Your new notification", labs_page.data)
+        self.assertNotIn(b"Another student's notification", labs_page.data)
+        self.assertRegex(
+            labs_page.data.decode(),
+            r'id="notificationBellUnreadCount"[^>]*>1</span>',
+        )
+        self.assertIn(b"Mark all as read", labs_page.data)
+        self.assertIn(b"Enable push notifications", labs_page.data)
+
+        home_page = client.get("/home")
+        self.assertIn(b'class="dashboard-panel notification-panel"', home_page.data)
+        self.assertIn(b"Your new notification", home_page.data)
 
     def test_password_is_stored_as_a_hash(self):
         with app.app_context():
@@ -342,6 +395,9 @@ class AuthenticationSessionTests(unittest.TestCase):
 
         signup_page = client.get("/signup")
         self.assertEqual(signup_page.status_code, 200)
+        self.assertIn(b"app/js/signup.js", signup_page.data)
+        self.assertIn(b'id="signup-password-error" role="alert" hidden', signup_page.data)
+        self.assertIn(b'name="password" type="password"', signup_page.data)
         self.assertIn(
             b"Department and University ID cannot be edited after signup.",
             signup_page.data,
@@ -382,6 +438,10 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b'target="_blank"', otp_page.data)
         self.assertIn(b'rel="noopener noreferrer"', otp_page.data)
         self.assertIn(b">Open Outlook</a>", otp_page.data)
+        self.assertIn(b'autocomplete="one-time-code"', otp_page.data)
+        self.assertIn(b'inputmode="numeric"', otp_page.data)
+        self.assertIn(b"app/js/otp.js", otp_page.data)
+        self.assertIn(b"Please check your Junk/Spam folder.", otp_page.data)
 
         response = client.post(
             "/signup/verify",
@@ -487,21 +547,58 @@ class AuthenticationSessionTests(unittest.TestCase):
         }
 
         response = client.post("/signup", data=data)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/signup")
+        self.assertEqual(response.status_code, 200)
         self.assertIn(
             b"Use a valid email ending in @alexu.edu.eg",
-            client.get("/signup", follow_redirects=True).data,
+            response.data,
         )
+        self.assertIn(b'value="New Student"', response.data)
+        self.assertIn(b'value="student@example.com"', response.data)
+        self.assertIn(b'value="S12345"', response.data)
 
         data["email"] = "student@alexu.edu.eg"
         data["department"] = "not-a-department"
         with patch("routes.auth_pages.send_signup_verification_email") as send_email:
             response = client.post("/signup", data=data)
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         send_email.assert_not_called()
+        self.assertIn(b'value="student@alexu.edu.eg"', response.data)
+        self.assertIn(b'value="S12345"', response.data)
         with app.app_context():
             self.assertEqual(PendingSignup.query.count(), 0)
+
+        data["department"] = "CSE"
+        data["password"] = "weak"
+        response = client.post("/signup", data=data)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            b"Password must be at least 8 characters",
+            response.data,
+        )
+        self.assertIn(b'value="New Student"', response.data)
+        self.assertIn(b'value="student@alexu.edu.eg"', response.data)
+        self.assertIn(b'<option value="CSE" selected>', response.data)
+        self.assertNotIn(b'value="weak"', response.data)
+
+        with app.app_context():
+            db.session.add(
+                Profile(
+                    name="Existing Student",
+                    primary_email="student@alexu.edu.eg",
+                    password_hash=generate_password_hash("password123"),
+                    department="CSE",
+                )
+            )
+            db.session.commit()
+        data["password"] = "Student123!"
+        response = client.post("/signup", data=data)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            b"An account with this email already exists.",
+            response.data,
+        )
+        self.assertIn(b'value="student@alexu.edu.eg"', response.data)
+        self.assertNotIn(b'value="Student123!"', response.data)
 
     def test_signup_otp_can_be_resent_after_the_cooldown(self):
         client = app.test_client()
@@ -701,7 +798,8 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b'href="/home" class="nav-link active">Home</a>', page.data)
         self.assertIn(b'class="user-account-link" href="/profile/"', page.data)
         self.assertIn(b'id="notification-bell"', page.data)
-        self.assertIn(b'class="notification-bell-indicator"', page.data)
+        self.assertIn(b'aria-controls="notification-overlay"', page.data)
+        self.assertIn(b'id="notification-push-prompt"', page.data)
         self.assertIn(b'data-subscribe-url="/notifications/push/subscribe"', page.data)
         self.assertIn(b'class="footer-links"', page.data)
         self.assertIn(b"Privacy &amp; Policy", page.data)
@@ -1058,6 +1156,10 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b'target="_blank"', otp_page.data)
         self.assertIn(b'rel="noopener noreferrer"', otp_page.data)
         self.assertIn(b">Open Outlook</a>", otp_page.data)
+        self.assertIn(b'autocomplete="one-time-code"', otp_page.data)
+        self.assertIn(b'inputmode="numeric"', otp_page.data)
+        self.assertIn(b"app/js/otp.js", otp_page.data)
+        self.assertIn(b"Please check your Junk/Spam folder.", otp_page.data)
 
         response = client.post("/verify-otp", data={"digits": list(otp), "_csrf_token": csrf})
         self.assertEqual(response.status_code, 302)
@@ -1398,8 +1500,17 @@ class AuthenticationSessionTests(unittest.TestCase):
 
         client = app.test_client()
         self.login(client)
-        labs_page = client.get("/labs")
+        default_labs_page = client.get("/labs")
+        labs_page = client.get("/labs?view=all")
 
+        self.assertRegex(
+            default_labs_page.data.decode(),
+            r'<a\s+href="/labs\?view=available[^"]*"\s+class="sidebar-item active"',
+        )
+        self.assertLess(
+            labs_page.data.index(b">Available</span>"),
+            labs_page.data.index(b">All Labs</span>"),
+        )
         self.assertEqual(labs_page.status_code, 200)
         self.assertIn(b"workspace-sidebar", labs_page.data)
         self.assertIn(b'data-sidebar-toggle="labs-sidebar"', labs_page.data)
@@ -1415,6 +1526,7 @@ class AuthenticationSessionTests(unittest.TestCase):
         )
         self.assertIn(b"CSE Lab", labs_page.data)
         self.assertIn(b"labs-student.css", labs_page.data)
+        self.assertNotIn(b"My Bookings", labs_page.data)
         self.assertNotIn(b"Your upcoming bookings", labs_page.data)
         self.assertNotIn(b"Manage lab", labs_page.data)
         self.assertNotIn(b"+ Add lab", labs_page.data)
@@ -1459,12 +1571,35 @@ class AuthenticationSessionTests(unittest.TestCase):
 
         self.assertEqual(booking_page.status_code, 200)
         self.assertIn(b"Your reservation", booking_page.data)
+        self.assertNotIn(b"Lab reservation", booking_page.data)
+        self.assertNotIn(b"sidebar-count", booking_page.data)
         self.assertIn(b"10:00", booking_page.data)
         self.assertIn(b"Available Time Slots", booking_page.data)
         self.assertIn(b"slot-card", booking_page.data)
+        self.assertIn(
+            b'id="slotSelectionError" role="alert" hidden',
+            booking_page.data,
+        )
+        self.assertIn(
+            b'id="reserveSlotButton" form="labReservationForm">Reserve Slot',
+            booking_page.data,
+        )
         self.assertEqual(booking_page.data.count(b'class="slot-day-button'), 2)
         self.assertEqual(booking_page.data.count(b'data-slot-day='), 2)
         self.assertIn(b'aria-pressed="true"', booking_page.data)
+
+        missing_slot_response = client.post(
+            "/labs/1/book",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(missing_slot_response.status_code, 302)
+        missing_slot_page = client.get(missing_slot_response.location)
+        self.assertIn(
+            b"Please select a time slot before reserving this lab.",
+            missing_slot_page.data,
+        )
+        with app.app_context():
+            self.assertEqual(LabReservation.query.count(), 0)
 
         with patch("services.notifications.send_push_notification") as booking_push:
             reserve_response = client.post(
@@ -1476,6 +1611,12 @@ class AuthenticationSessionTests(unittest.TestCase):
         confirmed_page = client.get(reserve_response.location)
         self.assertEqual(confirmed_page.status_code, 200)
         self.assertIn(b"You're booked", confirmed_page.data)
+        self.assertNotIn(b"Lab reservation", confirmed_page.data)
+        self.assertNotIn(b"sidebar-count", confirmed_page.data)
+        self.assertIn(
+            b'href="/labs?view=mine">Back to My Reservations</a>',
+            confirmed_page.data,
+        )
         with app.app_context():
             reservation = LabReservation.query.filter_by(
                 profile_id=1,
@@ -1487,15 +1628,19 @@ class AuthenticationSessionTests(unittest.TestCase):
                 "Lab reservation confirmed",
                 "Your reservation for CSE Lab on "
                 f"{date.today() + timedelta(days=1)} at 10:00 is confirmed.",
-                "/labs/bookings",
+                "/labs?view=mine",
             )
 
         labs_page = client.get("/labs")
+        self.assertNotIn(b"My Bookings", labs_page.data)
         self.assertNotIn(b"Your upcoming bookings", labs_page.data)
         bookings_page = client.get("/labs/bookings")
-        self.assertEqual(bookings_page.status_code, 200)
-        self.assertIn(b'id="bookings-title">My bookings', bookings_page.data)
-        self.assertIn(b"CSE Lab", bookings_page.data)
+        self.assertEqual(bookings_page.status_code, 302)
+        self.assertEqual(bookings_page.location, "/labs?view=mine")
+        reservations_page = client.get(bookings_page.location)
+        self.assertEqual(reservations_page.status_code, 200)
+        self.assertIn(b"My Reservations", reservations_page.data)
+        self.assertIn(b"CSE Lab", reservations_page.data)
 
         with patch("services.notifications.send_push_notification") as cancel_push:
             cancel_response = client.post(
@@ -1521,7 +1666,7 @@ class AuthenticationSessionTests(unittest.TestCase):
                 "Lab reservation cancelled",
                 "Your reservation for CSE Lab on "
                 f"{date.today() + timedelta(days=1)} at 10:00 was cancelled.",
-                "/labs/bookings",
+                "/labs?view=mine",
             )
 
     def test_lab_reservation_notifications_are_student_only(self):
@@ -1573,8 +1718,11 @@ class AuthenticationSessionTests(unittest.TestCase):
         send_push.assert_not_called()
 
     def test_24_hour_reminders_are_student_only_and_deduplicated(self):
-        now = datetime(2026, 12, 18, 10, 0)
-        start_at = now + timedelta(hours=23)
+        now = datetime(2026, 12, 18, 10, 0, tzinfo=UTC)
+        event_start = now.replace(tzinfo=None) + timedelta(hours=23)
+        lab_start = (now + timedelta(hours=23)).astimezone(
+            ZoneInfo("Africa/Cairo")
+        )
         with app.app_context():
             ta = Profile(
                 id=2,
@@ -1589,9 +1737,9 @@ class AuthenticationSessionTests(unittest.TestCase):
                 event_name="Reminder Event",
                 organizer="Student Hub",
                 location="Room 1",
-                date=start_at.date(),
-                start_time=start_at.time(),
-                end_time=(start_at + timedelta(hours=1)).time(),
+                date=event_start.date(),
+                start_time=event_start.time(),
+                end_time=(event_start + timedelta(hours=1)).time(),
                 capacity=20,
                 category="Workshop",
             )
@@ -1608,9 +1756,11 @@ class AuthenticationSessionTests(unittest.TestCase):
             slot = LabSlot(
                 id=1,
                 lab_id=lab.id,
-                date=start_at.date(),
-                start_time=start_at.time(),
-                end_time=(start_at + timedelta(hours=1)).time(),
+                date=lab_start.date(),
+                start_time=lab_start.time().replace(tzinfo=None),
+                end_time=(lab_start + timedelta(hours=1)).time().replace(
+                    tzinfo=None
+                ),
                 capacity=20,
                 is_active=True,
             )
@@ -1628,8 +1778,16 @@ class AuthenticationSessionTests(unittest.TestCase):
                         event_id=event.id,
                         reminder=True,
                     ),
-                    LabReservation(profile_id=1, slot_id=slot.id),
-                    LabReservation(profile_id=ta.id, slot_id=slot.id),
+                    LabReservation(
+                        profile_id=1,
+                        slot_id=slot.id,
+                        reminder_enabled=True,
+                    ),
+                    LabReservation(
+                        profile_id=ta.id,
+                        slot_id=slot.id,
+                        reminder_enabled=True,
+                    ),
                 ]
             )
             db.session.commit()
@@ -1648,6 +1806,15 @@ class AuthenticationSessionTests(unittest.TestCase):
                     Notification.query.filter_by(profile_id=2).count(),
                     0,
                 )
+                lab_notification = Notification.query.filter_by(
+                    profile_id=1,
+                    title="Lab reservation reminder",
+                ).one()
+                self.assertEqual(
+                    lab_notification.url,
+                    "/labs/reservations/1",
+                )
+                self.assertIn("Cairo time", lab_notification.description)
                 event_reservation = EventReservation.query.filter_by(
                     profile_id=1,
                     event_id=1,
@@ -1656,10 +1823,158 @@ class AuthenticationSessionTests(unittest.TestCase):
                     profile_id=1,
                     slot_id=1,
                 ).one()
-                self.assertEqual(event_reservation.reminder_sent_at, now)
-                self.assertEqual(lab_reservation.reminder_sent_at, now)
+                self.assertEqual(
+                    event_reservation.reminder_sent_at,
+                    now.replace(tzinfo=None),
+                )
+                self.assertEqual(
+                    lab_reservation.reminder_sent_at,
+                    now.replace(tzinfo=None),
+                )
 
         self.assertEqual(send_push.call_count, 2)
+        lab_push = [
+            call.args
+            for call in send_push.call_args_list
+            if call.args[1] == "Lab reservation reminder"
+        ]
+        self.assertEqual(len(lab_push), 1)
+        self.assertEqual(lab_push[0][0], 1)
+        self.assertIn("Cairo time", lab_push[0][2])
+        self.assertEqual(lab_push[0][3], "/labs/reservations/1")
+
+    def test_lab_reminder_can_be_scheduled_and_is_cleared_on_cancellation(self):
+        now_cairo = datetime.now(ZoneInfo("Africa/Cairo"))
+        soon_start = now_cairo + timedelta(hours=12)
+        with app.app_context():
+            labs = [
+                Lab(
+                    id=1,
+                    name="CSE Lab",
+                    department="CSE",
+                    capacity=20,
+                    room="101",
+                    status="available",
+                ),
+                Lab(
+                    id=2,
+                    name="Physics Lab",
+                    department="CSE",
+                    capacity=20,
+                    room="102",
+                    status="available",
+                ),
+            ]
+            db.session.add_all(labs)
+            db.session.flush()
+            other_student = Profile(
+                id=2,
+                name="Another Student",
+                primary_email="another@example.com",
+                password_hash=generate_password_hash("password123"),
+                department="CSE",
+            )
+            db.session.add(other_student)
+            future_slot = LabSlot(
+                id=1,
+                lab_id=1,
+                date=date.today() + timedelta(days=3),
+                start_time=time_of_day(10, 0),
+                end_time=time_of_day(12, 0),
+                capacity=20,
+                is_active=True,
+            )
+            soon_slot = LabSlot(
+                id=2,
+                lab_id=2,
+                date=soon_start.date(),
+                start_time=soon_start.time().replace(second=0, microsecond=0),
+                end_time=(soon_start + timedelta(hours=1))
+                .time()
+                .replace(second=0, microsecond=0),
+                capacity=20,
+                is_active=True,
+            )
+            db.session.add_all([future_slot, soon_slot])
+            db.session.flush()
+            too_soon_reservation = LabReservation(
+                id=2,
+                profile_id=1,
+                slot_id=soon_slot.id,
+                status="confirmed",
+            )
+            other_reservation = LabReservation(
+                id=3,
+                profile_id=other_student.id,
+                slot_id=future_slot.id,
+                status="confirmed",
+            )
+            db.session.add_all([too_soon_reservation, other_reservation])
+            db.session.commit()
+
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, "/labs/1")
+        with patch("services.notifications.send_push_notification"):
+            reserve_response = client.post(
+                "/labs/1/book",
+                data={"_csrf_token": csrf, "slot_id": "1"},
+            )
+        self.assertEqual(reserve_response.status_code, 302)
+        reservation_id = int(reserve_response.location.rsplit("/", 1)[-1])
+        confirmation_url = reserve_response.location
+        confirmation_page = client.get(confirmation_url)
+        self.assertIn(b"Send Reminder", confirmation_page.data)
+        self.assertNotIn(b"Add to Calendar", confirmation_page.data)
+
+        reminder_response = client.post(
+            f"/labs/bookings/{reservation_id}/reminder",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(reminder_response.status_code, 302)
+        reminder_page = client.get(reminder_response.location)
+        self.assertIn(b"Reminder Set (24h before)", reminder_page.data)
+        self.assertIn(b"Reminder set for 24 hours before your lab slot.", reminder_page.data)
+        with app.app_context():
+            reservation = db.session.get(LabReservation, reservation_id)
+            self.assertTrue(reservation.reminder_enabled)
+            self.assertIsNone(reservation.reminder_sent_at)
+
+        other_owner_response = client.post(
+            "/labs/bookings/3/reminder",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(other_owner_response.status_code, 404)
+
+        too_soon_page = client.get("/labs/reservations/2")
+        self.assertIn(b"Starts in less than 24h", too_soon_page.data)
+        self.assertIn(b'class="btn-disabled" disabled', too_soon_page.data)
+        too_soon_response = client.post(
+            "/labs/bookings/2/reminder",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(too_soon_response.status_code, 302)
+        too_soon_error = client.get(too_soon_response.location)
+        self.assertIn(
+            b"starts in less than 24 hours",
+            too_soon_error.data,
+        )
+
+        with patch("services.notifications.send_push_notification"):
+            cancel_response = client.post(
+                "/labs/1/slots/1/cancel",
+                data={"_csrf_token": csrf},
+            )
+        self.assertEqual(cancel_response.status_code, 302)
+        with app.app_context():
+            reservation = db.session.get(LabReservation, reservation_id)
+            self.assertEqual(reservation.status, "cancelled")
+            self.assertFalse(reservation.reminder_enabled)
+        cancelled_reminder_response = client.post(
+            f"/labs/bookings/{reservation_id}/reminder",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(cancelled_reminder_response.status_code, 404)
 
     def test_reminder_cron_endpoint_requires_configured_secret(self):
         app.config["CRON_SECRET"] = "cron-secret"
@@ -1843,6 +2158,14 @@ class AuthenticationSessionTests(unittest.TestCase):
         events_page = client.get("/events")
 
         self.assertEqual(events_page.status_code, 200)
+        self.assertLess(
+            events_page.data.index(b"Open Spots"),
+            events_page.data.index(b"All Events"),
+        )
+        self.assertRegex(
+            events_page.data.decode(),
+            r'class="sidebar-item active">\s*<span class="sidebar-item-left">.*?<span>Open Spots</span>',
+        )
         self.assertIn(b'class="events-student"', events_page.data)
         self.assertIn(b'data-sidebar-toggle="events-sidebar"', events_page.data)
         self.assertIn(b'id="events-sidebar"', events_page.data)
@@ -1943,6 +2266,88 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(
             b'class="status-badge status-spots-left">1 spot left',
             events_page.data,
+        )
+
+    def test_open_spots_excludes_registered_events_and_restores_them_after_cancellation(self):
+        with app.app_context():
+            db.session.add_all(
+                [
+                    Event(
+                        id=1,
+                        event_name="Registered Open Workshop",
+                        organizer="Engineering Society",
+                        location="Room 12",
+                        date=date.today() + timedelta(days=1),
+                        start_time=time_of_day(10),
+                        end_time=time_of_day(12),
+                        capacity=5,
+                        category="Workshop",
+                        registration_status="open",
+                    ),
+                    Event(
+                        id=2,
+                        event_name="Unregistered Open Seminar",
+                        organizer="Engineering Society",
+                        location="Room 13",
+                        date=date.today() + timedelta(days=2),
+                        start_time=time_of_day(10),
+                        end_time=time_of_day(12),
+                        capacity=5,
+                        category="Seminar",
+                        registration_status="open",
+                    ),
+                    EventReservation(
+                        profile_id=1,
+                        event_id=1,
+                        status="registered",
+                    ),
+                    StarredEvent(profile_id=1, event_id=1),
+                ]
+            )
+            db.session.commit()
+
+        client = app.test_client()
+        self.login(client)
+        with client.session_transaction() as auth_session:
+            csrf = auth_session["_csrf_token"]
+
+        open_page = client.get("/events?view=open")
+        self.assertIn(b"Unregistered Open Seminar", open_page.data)
+        self.assertNotIn(b"Registered Open Workshop", open_page.data)
+        self.assertRegex(
+            open_page.data.decode(),
+            r"<span>Open Spots</span></span>\s*<span class=\"sidebar-count\">1</span>",
+        )
+
+        all_page = client.get("/events?view=all")
+        self.assertIn(b"Registered Open Workshop", all_page.data)
+        self.assertIn(b"Unregistered Open Seminar", all_page.data)
+
+        registered_page = client.get("/events?view=registered")
+        self.assertIn(b"Registered Open Workshop", registered_page.data)
+        self.assertNotIn(b"Unregistered Open Seminar", registered_page.data)
+        starred_page = client.get("/events?view=starred")
+        for listing_page in (all_page, registered_page, starred_page):
+            self.assertIn(b"View Details", listing_page.data)
+            self.assertIn(b'class="star-event-form"', listing_page.data)
+            self.assertNotIn(b"btn-event-cancel-sm", listing_page.data)
+            self.assertNotIn(b"/events/1/cancel", listing_page.data)
+
+        details_page = client.get("/events/1")
+        self.assertIn(b"Cancel Registration", details_page.data)
+
+        cancel_response = client.post(
+            "/events/1/cancel",
+            data={"_csrf_token": csrf},
+        )
+        self.assertEqual(cancel_response.status_code, 302)
+
+        open_page_after_cancel = client.get("/events?view=open")
+        self.assertIn(b"Registered Open Workshop", open_page_after_cancel.data)
+        self.assertIn(b"Unregistered Open Seminar", open_page_after_cancel.data)
+        self.assertRegex(
+            open_page_after_cancel.data.decode(),
+            r"<span>Open Spots</span></span>\s*<span class=\"sidebar-count\">2</span>",
         )
 
     def test_student_can_star_and_unstar_event_from_events_list(self):
@@ -2100,8 +2505,16 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b"All Departments", manage_page.data)
         self.assertIn(b"All Statuses", manage_page.data)
         self.assertIn(b"Lab Management", manage_page.data)
+        self.assertLess(
+            manage_page.data.index(b">Available</span>"),
+            manage_page.data.index(b">All Labs</span>"),
+        )
+        self.assertRegex(
+            manage_page.data.decode(),
+            r'<a\s+href="/labs\?view=available[^"]*"\s+class="sidebar-item active"',
+        )
         self.assertIn(b"My Reservations", manage_page.data)
-        self.assertIn(b"My Bookings", manage_page.data)
+        self.assertNotIn(b"My Bookings", manage_page.data)
         self.assertIn(b'class="btn-post-sidebar">+ Add Lab', manage_page.data)
         self.assertNotIn(
             b'<span aria-hidden="true">\xef\xbc\x8b</span><span>Add Lab',
@@ -2122,7 +2535,9 @@ class AuthenticationSessionTests(unittest.TestCase):
         closed_page = client.get("/labs?status=closed")
         self.assertEqual(closed_page.status_code, 200)
         self.assertNotIn(b"Design Lab", closed_page.data)
-        self.assertEqual(client.get("/labs/bookings").status_code, 200)
+        old_bookings_page = client.get("/labs/bookings")
+        self.assertEqual(old_bookings_page.status_code, 302)
+        self.assertEqual(old_bookings_page.location, "/labs?view=mine")
         self.assertIn(b"events.css", manage_page.data)
         response = client.post(
             "/labs/1/update",
@@ -2333,6 +2748,15 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertEqual(
             manager_client.get("/events/1").location,
             "/events/manage/",
+        )
+        managed_events_page = manager_client.get("/events/manage/")
+        self.assertLess(
+            managed_events_page.data.index(b"Open Spots"),
+            managed_events_page.data.index(b"All Events"),
+        )
+        self.assertRegex(
+            managed_events_page.data.decode(),
+            r'class="sidebar-item active">\s*<span class="sidebar-item-left">.*?<span>Open Spots</span>',
         )
         new_event_page = manager_client.get("/events/manage/new")
         self.assertEqual(new_event_page.status_code, 200)

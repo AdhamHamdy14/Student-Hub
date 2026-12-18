@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import func
@@ -10,6 +10,7 @@ from services.notifications import (
     create_student_notification,
     create_student_notifications,
 )
+from services.reminders import lab_slot_start_utc
 from services.roles import (
     ADMIN_ROLE,
     TA_DEPARTMENTS,
@@ -239,7 +240,9 @@ def labs():
     if role == ADMIN_ROLE or manager_department is not None:
         department_filter = request.args.get("department", "").strip()
         status_filter = request.args.get("status", "").strip().lower()
-        view_filter = request.args.get("view", "all").strip().lower()
+        view_filter = request.args.get("view", "available").strip().lower()
+        if view_filter not in {"all", "mine", "available"}:
+            view_filter = "available"
         all_lab_count = len(labs_list)
         departments = sorted(
             {lab.department for lab in labs_list if lab.department}
@@ -320,9 +323,6 @@ def labs():
             active_status=status_filter if status_filter in LAB_STATUSES else "",
             active_view=view_filter,
             counts=counts,
-            sidebar_booking_count=len(
-                _upcoming_reservations(active_reservations)
-            ),
             all_lab_count=all_lab_count,
         )
 
@@ -375,7 +375,9 @@ def labs():
             }
         )
 
-    view_filter = request.args.get("view", "all").strip().lower()
+    view_filter = request.args.get("view", "available").strip().lower()
+    if view_filter not in {"all", "mine", "available"}:
+        view_filter = "available"
     department_filter = request.args.get("department", "").strip()
     search_query = request.args.get("q", "").strip()
     departments = sorted(
@@ -435,9 +437,6 @@ def labs():
         search_query=search_query,
         sidebar_current="labs",
         sidebar_lab_count=len(labs_list),
-        sidebar_booking_count=len(
-            _upcoming_reservations(active_reservations)
-        ),
     )
 
 
@@ -478,34 +477,12 @@ def book_lab(lab_id):
             slot.id: _slot_reservation_for(slot, g.current_user.id)
             for slot in slots
         },
-        sidebar_current="labs",
-        sidebar_lab_count=Lab.query.count(),
-        sidebar_booking_count=len(
-            _upcoming_reservations(
-                LabReservation.query.filter(
-                    LabReservation.profile_id == g.current_user.id,
-                    LabReservation.status != "cancelled",
-                ).all()
-            )
-        ),
     )
 
 
 @labs_pages.get("/labs/bookings")
 def my_lab_bookings():
-    bookings = _upcoming_reservations(
-        LabReservation.query.filter(
-            LabReservation.profile_id == g.current_user.id,
-            LabReservation.status != "cancelled",
-        ).all()
-    )
-    return render_template(
-        "labs/bookings.html",
-        bookings=bookings,
-        sidebar_current="bookings",
-        sidebar_lab_count=Lab.query.count(),
-        sidebar_booking_count=len(bookings),
-    )
+    return redirect(url_for("labs_pages.labs", view="mine"))
 
 
 @labs_pages.post("/labs/<int:lab_id>/book")
@@ -515,7 +492,7 @@ def submit_lab_booking(lab_id):
     _require_student_reservation_access()
     slot_id = _positive_int(request.form.get("slot_id"))
     if slot_id is None:
-        flash("Choose an available lab time before confirming.", "error")
+        flash("Please select a time slot before reserving this lab.", "error")
         return redirect(url_for("labs_pages.book_lab", lab_id=lab_id))
     slot = LabSlot.query.filter_by(lab_id=lab_id, id=slot_id).first_or_404()
     return _reserve_slot(lab_id, slot.id)
@@ -532,16 +509,43 @@ def lab_reservation_confirmed(reservation_id):
     return render_template(
         "labs/confirmed.html",
         reservation=reservation,
-        sidebar_current="labs",
-        sidebar_lab_count=Lab.query.count(),
-        sidebar_booking_count=len(
-            _upcoming_reservations(
-                LabReservation.query.filter(
-                    LabReservation.profile_id == g.current_user.id,
-                    LabReservation.status != "cancelled",
-                ).all()
-            )
+        reminder_can_be_scheduled=(
+            lab_slot_start_utc(reservation.slot) - datetime.now(UTC)
+            >= timedelta(hours=24)
         ),
+    )
+
+
+@labs_pages.post("/labs/bookings/<int:reservation_id>/reminder")
+@csrf_protect
+def request_lab_reminder(reservation_id):
+    _require_student_reservation_access()
+    reservation = LabReservation.query.filter_by(
+        id=reservation_id,
+        profile_id=g.current_user.id,
+        status="confirmed",
+    ).first_or_404()
+
+    if reservation.reminder_enabled or reservation.reminder_sent_at is not None:
+        flash("A reminder is already set for this lab reservation.", "success")
+    elif (
+        lab_slot_start_utc(reservation.slot) - datetime.now(UTC)
+        < timedelta(hours=24)
+    ):
+        flash(
+            "This lab slot starts in less than 24 hours, so a reminder cannot be scheduled.",
+            "error",
+        )
+    else:
+        reservation.reminder_enabled = True
+        db.session.commit()
+        flash("Reminder set for 24 hours before your lab slot.", "success")
+
+    return redirect(
+        url_for(
+            "labs_pages.lab_reservation_confirmed",
+            reservation_id=reservation.id,
+        )
     )
 
 
@@ -843,7 +847,7 @@ def _reserve_slot(lab_id, slot_id):
         g.current_user,
         "Lab reservation confirmed",
         f"Your reservation for {lab.name} on {slot.date} at {slot.start_time.strftime('%H:%M')} is confirmed.",
-        url_for("labs_pages.my_lab_bookings"),
+        url_for("labs_pages.labs", view="mine"),
     )
 
     return redirect(
@@ -874,12 +878,13 @@ def cancel_slot_reservation(lab_id, slot_id):
         return redirect(url_for("labs_pages.book_lab", lab_id=lab.id))
 
     reservation.status = "cancelled"
+    reservation.reminder_enabled = False
     db.session.commit()
     create_student_notification(
         g.current_user,
         "Lab reservation cancelled",
         f"Your reservation for {lab.name} on {slot.date} at {slot.start_time.strftime('%H:%M')} was cancelled.",
-        url_for("labs_pages.my_lab_bookings"),
+        url_for("labs_pages.labs", view="mine"),
     )
     flash("Lab reservation cancelled.", "success")
     return redirect(url_for("labs_pages.book_lab", lab_id=lab.id))

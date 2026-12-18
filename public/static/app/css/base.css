@@ -141,13 +141,15 @@ svg {
   border-color: #bfdbfe;
 }
 
+.notification-bell[aria-expanded="true"] {
+  background: #eff6ff;
+  color: var(--blue);
+  border-color: #bfdbfe;
+}
+
 .notification-bell:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-}
-
-.notification-bell:disabled {
-  cursor: wait;
 }
 
 .notification-bell svg {
@@ -158,23 +160,6 @@ svg {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.notification-bell-indicator {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 8px;
-  height: 8px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #ef4444;
-}
-
-.notification-bell.is-enabled {
-  color: var(--blue);
-  background: #eff6ff;
-  border-color: #bfdbfe;
 }
 
 .nav-links {

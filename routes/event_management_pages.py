@@ -135,7 +135,9 @@ def _notification_count_message(noun, count):
 @event_management_pages.get("/")
 def index():
     category_filter = request.args.get("category", "").strip()
-    view_filter = request.args.get("view", "all").strip().lower()
+    view_filter = request.args.get("view", "open").strip().lower()
+    if view_filter not in {"all", "registered", "starred", "open", "ended"}:
+        view_filter = "open"
     now = datetime.now()
     all_events = Event.query.order_by(Event.date.asc(), Event.start_time.asc()).all()
     categories = sorted({event.category for event in all_events})

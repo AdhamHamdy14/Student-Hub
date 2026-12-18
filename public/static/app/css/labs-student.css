@@ -84,6 +84,15 @@ body.labs-student {
   min-width: 0;
 }
 
+.slot-selection-options.has-validation-error {
+  outline: 2px solid #dc2626;
+  outline-offset: 3px;
+}
+
+.slot-selection-error {
+  margin: 12px 0;
+}
+
 .slot-section-heading {
   display: flex;
   justify-content: space-between;
@@ -373,6 +382,11 @@ body.labs-student {
   display: block;
   margin: 16px 0 0;
   text-align: center;
+}
+
+.confirmation-actions .reminder-set {
+  cursor: default;
+  opacity: 0.9;
 }
 
 .lab-flash-list {

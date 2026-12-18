@@ -6,18 +6,25 @@ function base64UrlToUint8Array(value) {
 }
 
 async function initializePushNotifications() {
-  const bell = document.getElementById("notification-bell");
   const profileContainer = document.getElementById("push-notifications");
   const profileButton = document.getElementById("push-toggle");
   const profileStatus = document.getElementById("push-status");
-  if (!(bell instanceof HTMLButtonElement)) return;
+  const overlayPushPrompt = document.getElementById("notification-push-prompt");
+  const overlayPushButton = document.getElementById("notification-push-toggle");
+  const overlayPushStatus = document.getElementById("notification-push-status");
 
-  const config = profileContainer instanceof HTMLElement ? profileContainer : bell;
+  const config =
+    profileContainer instanceof HTMLElement
+      ? profileContainer
+      : overlayPushPrompt;
+  if (!(config instanceof HTMLElement)) return;
   const publicKey = config.dataset.vapidPublicKey || "";
   const csrfToken = config.dataset.csrf || "";
   const subscribeUrl = config.dataset.subscribeUrl || "";
   const unsubscribeUrl = config.dataset.unsubscribeUrl || "";
-  const profileUrl = bell.dataset.profileUrl || "/profile/";
+  const pushButtons = [profileButton, overlayPushButton].filter(
+    (button) => button instanceof HTMLButtonElement,
+  );
   const supported =
     window.isSecureContext &&
     "serviceWorker" in navigator &&
@@ -42,38 +49,29 @@ async function initializePushNotifications() {
     const permission = supported ? window.Notification.permission : "unsupported";
     const configured = supported && Boolean(publicKey);
     const blocked = permission === "denied";
-    const enabled = configured && !blocked && Boolean(subscription);
-    let title;
+    const enabled =
+      configured &&
+      permission === "granted" &&
+      Boolean(subscription);
     let status;
 
     if (!supported) {
-      title = "Web Push notifications aren't supported in this browser";
       status = "This browser or connection does not support Web Push.";
     } else if (!publicKey) {
-      title = "Push notifications aren't configured";
       status = "Push notifications are not configured on this server.";
     } else if (blocked) {
-      title = "Notifications are blocked in your browser settings";
       status = "Allow notifications in your browser settings to enable them.";
     } else if (initializationError) {
-      title = "Unable to initialize notifications";
       status = "Unable to initialize push notifications.";
     } else if (enabled) {
-      title = "Notifications enabled — click to disable";
       status = "Notifications are enabled on this browser.";
     } else {
-      title = "Enable notifications";
       status = "Notifications are disabled on this browser.";
     }
 
-    bell.title = title;
-    bell.setAttribute("aria-label", title);
-    bell.setAttribute("aria-pressed", String(enabled));
-    bell.classList.toggle("is-enabled", enabled);
-    bell.disabled = busy;
-    const indicator = bell.querySelector(".notification-bell-indicator");
-    if (indicator instanceof HTMLElement) {
-      indicator.hidden = !configured || blocked || initializationError || enabled;
+    if (overlayPushPrompt instanceof HTMLElement) {
+      overlayPushPrompt.hidden =
+        !configured || initializationError || enabled;
     }
 
     if (profileButton instanceof HTMLButtonElement) {
@@ -86,8 +84,20 @@ async function initializePushNotifications() {
             : "Enable Notifications";
       profileButton.disabled = busy || !configured || blocked || initializationError;
     }
+    if (overlayPushButton instanceof HTMLButtonElement) {
+      overlayPushButton.textContent = blocked
+        ? "Notifications are blocked"
+        : busy
+          ? "Setting up…"
+          : "Enable push notifications";
+      overlayPushButton.disabled =
+        busy || !configured || blocked || initializationError;
+    }
     if (profileStatus instanceof HTMLElement) {
       updateProfileStatus(feedback || status);
+    }
+    if (overlayPushStatus instanceof HTMLElement) {
+      overlayPushStatus.textContent = feedback || status;
     }
   };
 
@@ -128,9 +138,7 @@ async function initializePushNotifications() {
 
   const changeSubscription = async () => {
     if (!supported || !publicKey || window.Notification.permission === "denied") {
-      if (!(profileContainer instanceof HTMLElement)) {
-        window.location.assign(profileUrl);
-      }
+      render();
       return;
     }
 
@@ -175,10 +183,9 @@ async function initializePushNotifications() {
     }
   };
 
-  bell.addEventListener("click", changeSubscription);
-  if (profileButton instanceof HTMLButtonElement) {
-    profileButton.addEventListener("click", changeSubscription);
-  }
+  pushButtons.forEach((button) => {
+    button.addEventListener("click", changeSubscription);
+  });
 
   render();
   if (!supported || !publicKey || window.Notification.permission === "denied") return;

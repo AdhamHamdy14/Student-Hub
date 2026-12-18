@@ -18,6 +18,13 @@
           <div class="sidebar-group">
             <div class="sidebar-heading">Lab Management</div>
             <a
+              href="{{ url_for('labs_pages.labs', view='available', department=active_department, status=active_status) }}"
+              class="sidebar-item{% if active_view == 'available' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🟢</span><span>Available</span></span>
+              <span class="sidebar-count">{{ counts.available }}</span>
+            </a>
+            <a
               href="{{ url_for('labs_pages.labs', view='all', department=active_department, status=active_status) }}"
               class="sidebar-item{% if active_view == 'all' %} active{% endif %}"
             >
@@ -30,17 +37,6 @@
             >
               <span class="sidebar-item-left"><span aria-hidden="true">✅</span><span>My Reservations</span></span>
               <span class="sidebar-count">{{ counts.mine }}</span>
-            </a>
-            <a
-              href="{{ url_for('labs_pages.labs', view='available', department=active_department, status=active_status) }}"
-              class="sidebar-item{% if active_view == 'available' %} active{% endif %}"
-            >
-              <span class="sidebar-item-left"><span aria-hidden="true">🟢</span><span>Available</span></span>
-              <span class="sidebar-count">{{ counts.available }}</span>
-            </a>
-            <a href="{{ url_for('labs_pages.my_lab_bookings') }}" class="sidebar-item">
-              <span class="sidebar-item-left"><span aria-hidden="true">📅</span><span>My Bookings</span></span>
-              <span class="sidebar-count">{{ sidebar_booking_count }}</span>
             </a>
           </div>
           <div class="sidebar-group">

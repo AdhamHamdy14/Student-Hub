@@ -16,6 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='app/css/base.css') }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/notifications.css') }}?v={{ asset_version }}">
   {% block extra_head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='app/css/workspace.css') }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app/css/sidebar-drawer.css') }}?v={{ asset_version }}">
@@ -46,19 +47,21 @@
       class="notification-bell"
       id="notification-bell"
       type="button"
-      aria-label="Checking notification status"
-      title="Checking notification status"
-      aria-pressed="false"
-      data-vapid-public-key="{{ vapid_public_key }}"
-      data-csrf="{{ csrf_token() }}"
-      data-subscribe-url="{{ url_for('notifications_pages.subscribe') }}"
-      data-unsubscribe-url="{{ url_for('notifications_pages.unsubscribe') }}"
-      data-profile-url="{{ url_for('profile_pages.index') }}"
+      aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}"
+      title="Notifications"
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      aria-controls="notification-overlay"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
       </svg>
-      <span class="notification-bell-indicator" aria-hidden="true" hidden></span>
+      <span
+        class="notification-bell-count notification-unread-badge"
+        id="notificationBellUnreadCount"
+        aria-hidden="true"
+        {% if unread_notification_count == 0 %}hidden{% endif %}
+      >{{ unread_notification_count if unread_notification_count < 100 else '99+' }}</span>
     </button>
     <button class="mobile-menu-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation menu">
       <span></span>
@@ -103,6 +106,84 @@
     </div>
   </header>
 
+  <div class="notification-overlay-backdrop" id="notification-overlay" hidden>
+    <section
+      class="notification-popover"
+      id="notification-popover"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notificationOverlayTitle"
+      tabindex="-1"
+    >
+      <header class="notification-overlay-header">
+        <div class="notification-overlay-heading">
+          <h2 id="notificationOverlayTitle">Notifications</h2>
+          <span
+            class="notification-overlay-unread notification-unread-badge"
+            id="notificationOverlayUnreadBadge"
+            {% if unread_notification_count == 0 %}hidden{% endif %}
+          >{{ unread_notification_count }} new</span>
+        </div>
+        <div class="notification-overlay-actions">
+          <button
+            type="button"
+            class="notification-overlay-mark-read"
+            data-mark-all-notifications-read
+            data-url="{{ url_for('home_pages.mark_all_notifications_read') }}"
+            data-csrf="{{ csrf_token() }}"
+            {% if unread_notification_count == 0 %}disabled{% endif %}
+          >Mark all as read</button>
+          <button
+            type="button"
+            class="notification-overlay-close"
+            id="notification-overlay-close"
+            aria-label="Close notifications"
+          >×</button>
+        </div>
+      </header>
+      <p class="notification-action-status" id="notificationOverlayActionStatus" role="status" aria-live="polite" hidden></p>
+
+      <div
+        class="notification-push-prompt"
+        id="notification-push-prompt"
+        data-vapid-public-key="{{ vapid_public_key }}"
+        data-csrf="{{ csrf_token() }}"
+        data-subscribe-url="{{ url_for('notifications_pages.subscribe') }}"
+        data-unsubscribe-url="{{ url_for('notifications_pages.unsubscribe') }}"
+        hidden
+      >
+        <div>
+          <strong>Enable Web Push</strong>
+          <span>Get timely alerts even when Student Hub is closed.</span>
+        </div>
+        <div class="notification-push-actions">
+          <button type="button" id="notification-push-toggle" disabled>Enable push notifications</button>
+          <p id="notification-push-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="notification-overlay-list" id="notificationOverlayList">
+        {% for notification in notification_items %}
+        <article class="notification-overlay-item notification-item {{ notification.accent_class }}{% if notification.is_read %} is-read{% endif %}">
+          <div class="notification-overlay-item-top">
+            <h3>
+              {% if notification.url %}
+                <a href="{{ notification.url }}">{{ notification.title }}</a>
+              {% else %}
+                {{ notification.title }}
+              {% endif %}
+            </h3>
+            <time>{{ notification.time_ago }}</time>
+          </div>
+          <p>{{ notification.description }}</p>
+        </article>
+        {% else %}
+        <div class="notification-overlay-empty">You're all caught up—no notifications yet.</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
   <main class="page">
     {% block content %}{% endblock %}
   </main>
@@ -136,6 +217,7 @@
   <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" defer></script>
   <script src="{{ url_for('static', filename='app/js/push-notifications.js') }}?v={{ asset_version }}" defer></script>
   <script src="{{ url_for('static', filename='app/js/base.js') }}?v={{ asset_version }}" defer></script>
+  <script src="{{ url_for('static', filename='app/js/notifications-overlay.js') }}?v={{ asset_version }}" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

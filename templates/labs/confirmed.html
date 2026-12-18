@@ -12,8 +12,6 @@
 {% block content %}
 <div class="ev-container">
   <div class="ev-workspace">
-    {% include "labs/_student_sidebar.html" %}
-
     <main class="lab-content confirmation-wrapper" aria-labelledby="confirmation-title">
       <article class="confirmation-card">
         <header class="confirmation-heading">
@@ -42,16 +40,21 @@
         </dl>
 
         <div class="confirmation-actions">
-          <button
-            type="button"
-            class="btn-event-primary"
-            id="add-calendar"
-            data-title="{{ reservation.slot.lab.name }} reservation"
-            data-date="{{ reservation.slot.date.strftime('%Y%m%d') }}"
-            data-start="{{ reservation.slot.start_time.strftime('%H%M%S') }}"
-            data-end="{{ reservation.slot.end_time.strftime('%H%M%S') }}"
-            data-room="{{ reservation.slot.lab.room }}"
-          >Add to Calendar</button>
+          {% if reservation.reminder_enabled or reservation.reminder_sent_at %}
+            <button type="button" class="btn-event-primary reminder-set" disabled>
+              <span aria-hidden="true">✓</span> Reminder Set (24h before)
+            </button>
+          {% elif reminder_can_be_scheduled %}
+            <form
+              method="post"
+              action="{{ url_for('labs_pages.request_lab_reminder', reservation_id=reservation.id) }}"
+            >
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn-event-primary">Send Reminder</button>
+            </form>
+          {% else %}
+            <button type="button" class="btn-disabled" disabled>Starts in less than 24h</button>
+          {% endif %}
           <form
             method="post"
             action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=reservation.slot.lab_id, slot_id=reservation.slot_id) }}"
@@ -65,36 +68,9 @@
             <button type="submit" class="btn-event-cancel">Cancel Booking</button>
           </form>
         </div>
-        <a class="back-link confirmation-back" href="{{ url_for('labs_pages.my_lab_bookings') }}">Back to My Bookings</a>
+        <a class="back-link confirmation-back" href="{{ url_for('labs_pages.labs', view='mine') }}">Back to My Reservations</a>
       </article>
     </main>
   </div>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script>
-  document.getElementById("add-calendar").addEventListener("click", (event) => {
-    const button = event.currentTarget;
-    const escapeText = (value) => value.replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
-    const calendar = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//Student Hub//Lab Reservation//EN",
-      "BEGIN:VEVENT",
-      `UID:lab-reservation-${button.dataset.date}-${button.dataset.start}@studenthub`,
-      `DTSTART:${button.dataset.date}T${button.dataset.start}`,
-      `DTEND:${button.dataset.date}T${button.dataset.end}`,
-      `SUMMARY:${escapeText(button.dataset.title)}`,
-      `LOCATION:${escapeText(button.dataset.room)}`,
-      "END:VEVENT",
-      "END:VCALENDAR"
-    ].join("\r\n");
-    const download = document.createElement("a");
-    download.href = URL.createObjectURL(new Blob([calendar], { type: "text/calendar" }));
-    download.download = "lab-reservation.ics";
-    download.click();
-    URL.revokeObjectURL(download.href);
-  });
-</script>
 {% endblock %}

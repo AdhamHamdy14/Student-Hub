@@ -12,8 +12,6 @@
 {% block content %}
 <div class="ev-container">
   <div class="ev-workspace">
-    {% include "labs/_student_sidebar.html" %}
-
     <main class="lab-content" aria-labelledby="lab-title">
       <a class="back-link" href="{{ url_for('labs_pages.labs') }}">← Back to Labs</a>
 
@@ -72,6 +70,7 @@
           method="post"
           action="{{ url_for('labs_pages.submit_lab_booking', lab_id=lab.id) }}"
           id="labReservationForm"
+          novalidate
         >
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
           <div class="slot-section-heading">
@@ -84,6 +83,10 @@
               <span class="selection-hint">One slot per lab</span>
             {% endif %}
           </div>
+
+          <p class="lab-flash error slot-selection-error" id="slotSelectionError" role="alert" hidden>
+            Please select a time slot before reserving this lab.
+          </p>
 
           {% if slots %}
             <section class="slot-day-picker" aria-label="Choose a day">
@@ -109,7 +112,7 @@
                 {% endfor %}
               </div>
             </section>
-            <div class="slot-grid" role="radiogroup" aria-label="Lab time slots">
+            <div class="slot-grid" role="radiogroup" aria-label="Lab time slots" aria-describedby="slotSelectionError">
               {% for slot in slots %}
                 {% set reservation = student_reservations.get(slot.id) %}
                 {% set seats_left = slot.capacity - slot_counts.get(slot.id, 0) %}
@@ -201,7 +204,7 @@
               <button type="submit" class="btn-event-cancel btn-full">Cancel Reservation</button>
             </form>
           {% else %}
-            <button type="submit" class="btn-event-primary btn-full" id="reserveSlotButton" form="labReservationForm" disabled>Reserve Slot</button>
+            <button type="submit" class="btn-event-primary btn-full" id="reserveSlotButton" form="labReservationForm">Reserve Slot</button>
           {% endif %}
         </aside>
       </div>

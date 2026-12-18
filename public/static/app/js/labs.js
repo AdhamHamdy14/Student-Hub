@@ -7,6 +7,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const summaryDate = document.getElementById("summary-date");
   const summaryTime = document.getElementById("summary-time");
   const reserveButton = document.getElementById("reserveSlotButton");
+  const reservationForm = document.getElementById("labReservationForm");
+  const slotSelectionError = document.getElementById("slotSelectionError");
+
+  const clearSlotSelectionError = () => {
+    if (slotSelectionError) {
+      slotSelectionError.hidden = true;
+    }
+    reservationForm?.classList.remove("has-validation-error");
+    document.querySelector('[role="radiogroup"][aria-label="Lab time slots"]')
+      ?.removeAttribute("aria-invalid");
+  };
 
   const updateReservationSummary = () => {
     if (slotInputs.length === 0) {
@@ -20,8 +31,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (summaryTime) {
       summaryTime.textContent = selectedSlot ? selectedSlot.dataset.time : "Choose a slot";
     }
-    if (reserveButton) {
-      reserveButton.disabled = !selectedSlot;
+    if (selectedSlot) {
+      clearSlotSelectionError();
     }
   };
 
@@ -63,10 +74,22 @@ document.addEventListener("DOMContentLoaded", () => {
     updateReservationSummary();
   }
 
-  const reservationForm = document.getElementById("labReservationForm");
   if (reservationForm) {
-    reservationForm.addEventListener("submit", () => {
-      if (reserveButton && !reserveButton.disabled) {
+    reservationForm.addEventListener("submit", (event) => {
+      const selectedSlot = slotInputs.find((input) => input.checked);
+      if (!selectedSlot) {
+        event.preventDefault();
+        if (slotSelectionError) {
+          slotSelectionError.hidden = false;
+        }
+        reservationForm?.classList.add("has-validation-error");
+        document.querySelector('[role="radiogroup"][aria-label="Lab time slots"]')
+          ?.setAttribute("aria-invalid", "true");
+        slotSelectionError?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
+      if (reserveButton) {
         reserveButton.disabled = true;
         reserveButton.textContent = "Reserving slot...";
       }

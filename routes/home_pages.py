@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 
 from flask import Blueprint, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import func
@@ -25,26 +25,6 @@ from services.roles import (
 home_pages = Blueprint("home_pages", __name__)
 
 
-def _relative_time(dt):
-    if not dt:
-        return ""
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    diff = now - dt
-    seconds = max(int(diff.total_seconds()), 0)
-    if seconds < 60:
-        return "Just now"
-    minutes = seconds // 60
-    if minutes < 60:
-        return f"{minutes}m ago"
-    hours = minutes // 60
-    if hours < 24:
-        return f"{hours}h ago"
-    days = hours // 24
-    if days == 1:
-        return "Yesterday"
-    return f"{days}d ago"
-
-
 @home_pages.before_request
 def require_login():
     if not getattr(g, "current_user", None):
@@ -56,29 +36,6 @@ def home():
     user = g.current_user
     user_id = user.id
     today = datetime.now().date()
-
-    notifications = (
-        Notification.query.filter_by(profile_id=user_id)
-        .order_by(Notification.created_at.desc())
-        .limit(10)
-        .all()
-    )
-    unread_count = sum(1 for n in notifications if not n.is_read)
-
-    accent_classes = ["notif-blue", "notif-green", "notif-amber", "notif-purple"]
-    notif_items = []
-    for idx, n in enumerate(notifications):
-        notif_items.append(
-            {
-                "id": n.id,
-                "title": n.title,
-                "description": n.description,
-                "url": n.url,
-                "is_read": n.is_read,
-                "time_ago": _relative_time(n.created_at),
-                "accent_class": "is-read" if n.is_read else accent_classes[idx % len(accent_classes)],
-            }
-        )
 
     dashboard = {
         "dashboard_role": "student",
@@ -498,8 +455,6 @@ def home():
     return render_template(
         "home/home.html",
         **dashboard,
-        notifications=notif_items,
-        unread_count=unread_count,
     )
 
 
