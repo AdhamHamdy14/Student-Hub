@@ -97,7 +97,11 @@ def inject_template_helpers():
     def image_source(image_url):
         if isinstance(image_url, str) and image_url.startswith(("http://", "https://")):
             return image_url
-        return url_for("static", filename=image_url) if image_url else ""
+        if not image_url:
+            return ""
+        if "/" not in image_url and image_url.startswith("profile_"):
+            return url_for("profile_pages.photo", filename=image_url)
+        return url_for("static", filename=image_url)
 
     return {
         "csrf_token": csrf_token,

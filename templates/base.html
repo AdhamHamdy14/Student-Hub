@@ -60,6 +60,14 @@
       </svg>
       <span class="notification-bell-indicator" aria-hidden="true" hidden></span>
     </button>
+    <a class="navbar-avatar" href="{{ url_for('profile_pages.index') }}" aria-label="Open profile for {{ g.current_user.name }}">
+      {% if g.current_user.profile_image_url %}
+        <img src="{{ image_source(g.current_user.profile_image_url) }}" alt="" onerror="this.hidden=true; this.nextElementSibling.hidden=false">
+        <span hidden>{{ g.current_user.name[:1]|upper }}</span>
+      {% else %}
+        <span>{{ g.current_user.name[:1]|upper }}</span>
+      {% endif %}
+    </a>
     <button class="mobile-menu-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation menu">
       <span></span>
       <span></span>

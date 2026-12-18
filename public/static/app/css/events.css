@@ -681,4 +681,46 @@
   .details-info-grid {
     grid-template-columns: 1fr;
   }
+
+  .ev-container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .details-layout {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .details-main-card,
+  .details-sidebar-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 20px 16px;
+  }
+
+  .attendee-summary {
+    min-width: 0;
+  }
+
+  .attendee-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .attendee-row span,
+  .attendee-row strong {
+    min-width: 0;
+  }
+
+  .attendee-row strong {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
 }

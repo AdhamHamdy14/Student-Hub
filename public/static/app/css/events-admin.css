@@ -651,11 +651,43 @@ body.events-admin .page {
   }
 
   .event-admin-page {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
     padding: 22px 16px 36px;
+  }
+
+  .event-admin-page .ev-container,
+  .event-admin-page .workspace-container,
+  .event-admin-page .ev-workspace,
+  .event-admin-page main {
+    width: 100%;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    box-sizing: border-box;
+  }
+
+  .event-admin-page .ev-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .event-admin-page .page-head,
+  .event-admin-page .titles,
+  .event-admin-page .head-actions,
+  .event-admin-page .workspace-search,
+  .event-admin-page .event-grid {
+    width: 100%;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    box-sizing: border-box;
   }
 
   .event-admin-page .page-head {
     flex-direction: column;
+    align-items: stretch;
   }
 
   .event-admin-page .titles {
