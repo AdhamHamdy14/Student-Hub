@@ -764,12 +764,6 @@ body.labs-admin .page {
     gap: 8px 16px;
   }
 
-  body.labs-admin .footer-left,
-  body.labs-admin .footer-right {
-    flex: none;
-    gap: 16px;
-  }
-
   body.labs-admin .footer-center {
     order: 2;
     flex: none;

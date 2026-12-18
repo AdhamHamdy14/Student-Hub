@@ -2,6 +2,7 @@ import os
 import time
 from datetime import timedelta
 from hmac import compare_digest
+from pathlib import Path
 
 from dotenv import load_dotenv
 from flask import (
@@ -105,6 +106,7 @@ def inject_template_helpers():
         "event_manager_role": EVENT_MANAGER_ROLE,
         "image_source": image_source,
         "asset_version": ASSET_VERSION,
+        "vapid_public_key": app.config.get("VAPID_PUBLIC_KEY") or "",
     }
 
 

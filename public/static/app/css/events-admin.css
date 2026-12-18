@@ -644,12 +644,6 @@ body.events-admin .page {
     gap: 8px 16px;
   }
 
-  body.events-admin .footer-left,
-  body.events-admin .footer-right {
-    flex: none;
-    gap: 16px;
-  }
-
   body.events-admin .footer-center {
     order: 2;
     flex: none;
