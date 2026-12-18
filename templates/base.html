@@ -42,28 +42,6 @@
       <span class="brand-name">Student Hub</span>
       <span class="brand-pill">FOE-AU</span>
     </a>
-    {% if g.current_user %}
-    <div class="mobile-notification-menu">
-      <button class="mobile-notification-toggle" type="button" aria-expanded="false" aria-controls="mobile-notification-popover" aria-label="Notifications">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
-        {% if unread_notification_count %}<span class="mobile-notification-badge">{{ unread_notification_count }}</span>{% endif %}
-      </button>
-      <div class="mobile-notification-popover" id="mobile-notification-popover" hidden>
-        <div class="mobile-notification-header"><strong>Notifications</strong></div>
-        <div class="mobile-notification-list">
-          {% for notification in mobile_notifications %}
-          <a class="mobile-notification-item{% if notification.is_read %} is-read{% endif %}" href="{{ notification.url or url_for('home') }}">
-            <strong>{{ notification.title }}</strong>
-            {% if notification.description %}<span>{{ notification.description }}</span>{% endif %}
-          </a>
-          {% else %}
-          <p class="mobile-notification-empty">You're all caught up.</p>
-          {% endfor %}
-        </div>
-        <a class="mobile-notification-view-all" href="{{ url_for('home') }}#notificationsList">View All</a>
-      </div>
-    </div>
-    {% endif %}
     <button class="mobile-menu-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation menu">
       <span></span>
       <span></span>
