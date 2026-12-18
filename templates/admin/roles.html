@@ -113,7 +113,10 @@
     <article
       class="role-row"
       data-account-row
-      data-account-search="{{ profile.name }} {{ profile.primary_email }} {{ profile.student_id or '' }}"
+      data-account-id="{{ profile.id }}"
+      data-account-student-id="{{ profile.student_id or '' }}"
+      data-account-name="{{ profile.name }}"
+      data-account-email="{{ profile.primary_email }}"
       data-account-role="{{ profile.role }}"
     >
       <div class="role-account">
@@ -219,7 +222,7 @@
     <p class="role-empty">No accounts are available yet.</p>
   {% endfor %}
   {% if profiles %}
-    <p class="role-empty" data-empty-state hidden>No accounts match your search and role filters.</p>
+    <p class="role-empty" data-empty-state hidden>No users found.</p>
   {% endif %}
 </section>
 {% endblock %}

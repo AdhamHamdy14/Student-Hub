@@ -41,9 +41,15 @@ function initializeAccountDialog() {
     let visibleCount = 0;
 
     accountRows.forEach((row) => {
-      const matchesSearch = row.dataset.accountSearch
-        .toLowerCase()
-        .includes(searchTerm);
+      const searchableValues = [
+        row.dataset.accountId,
+        row.dataset.accountStudentId,
+        row.dataset.accountName,
+        row.dataset.accountEmail,
+      ].map((value) => String(value || "").trim().toLowerCase());
+      const matchesSearch =
+        !searchTerm ||
+        searchableValues.some((value) => value.includes(searchTerm));
       const matchesRole = !selectedRole || row.dataset.accountRole === selectedRole;
       const isVisible = matchesSearch && matchesRole;
       row.hidden = !isVisible;
@@ -58,6 +64,7 @@ function initializeAccountDialog() {
 
   search?.addEventListener("input", filterAccounts);
   roleFilter?.addEventListener("change", filterAccounts);
+  filterAccounts();
 
 }
 

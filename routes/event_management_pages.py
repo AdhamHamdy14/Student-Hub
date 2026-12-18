@@ -15,6 +15,7 @@ from models import Event, EventReservation, Profile, StarredEvent, db
 from services.csrf import csrf_protect
 from services.notifications import create_student_notifications
 from services.roles import ADMIN_ROLE, EVENT_MANAGER_ROLE, STUDENT_ROLE
+from services.event_status import cairo_now, close_ended_open_events, sort_events_open_first
 
 event_management_pages = Blueprint(
     "event_management_pages",
@@ -138,8 +139,9 @@ def index():
     view_filter = request.args.get("view", "open").strip().lower()
     if view_filter not in {"all", "registered", "starred", "open", "ended"}:
         view_filter = "open"
-    now = datetime.now()
-    all_events = Event.query.order_by(Event.date.asc(), Event.start_time.asc()).all()
+    now = cairo_now()
+    all_events = close_ended_open_events()
+    all_events = sort_events_open_first(all_events)
     categories = sorted({event.category for event in all_events})
     registered_event_ids = {
         reservation.event_id
@@ -163,10 +165,13 @@ def index():
         )
 
     def is_ended(event):
-        return datetime.combine(event.date, event.end_time) < now
+        return now > datetime.combine(event.date, event.end_time)
 
     def is_open(event):
-        if is_ended(event) or event.registration_status != "open":
+        if (
+            is_ended(event)
+            or str(event.registration_status or "").strip().lower() != "open"
+        ):
             return False
         return (
             event.capacity is None

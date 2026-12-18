@@ -173,6 +173,10 @@
   box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
 }
 
+.role-row[hidden] {
+  display: none !important;
+}
+
 .role-account {
   min-width: 0;
   display: flex;

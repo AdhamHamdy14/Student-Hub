@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models import Event, EventReservation, StarredEvent, db
 from services.csrf import csrf_protect
+from services.event_status import cairo_now, close_ended_open_events
 from services.roles import ADMIN_ROLE, EVENT_MANAGER_ROLE
 
 events_pages = Blueprint("events_pages", __name__)
@@ -42,8 +43,9 @@ def events():
         view_filter = "open"
     category_filter = request.args.get("category", "").strip()
     search_query = request.args.get("q", "").strip()
-    now = datetime.now()
-    all_events = Event.query.order_by(Event.date.asc(), Event.start_time.asc()).all()
+    now = cairo_now()
+    all_events = close_ended_open_events()
+    all_events.sort(key=lambda event: (event.date, event.start_time))
 
     user_reservations = EventReservation.query.filter(
         EventReservation.profile_id == g.current_user.id,
@@ -161,7 +163,8 @@ def events():
 @events_pages.route("/events/<int:event_id>", methods=["GET", "POST"])
 def event_details(event_id):
     event = Event.query.get_or_404(event_id)
-    now = datetime.now()
+    close_ended_open_events([event])
+    now = cairo_now()
     is_ended = _is_event_ended(event, now)
 
     active_reservation = EventReservation.query.filter(
