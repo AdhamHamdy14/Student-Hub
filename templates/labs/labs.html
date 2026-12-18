@@ -10,10 +10,10 @@
 {% endblock %}
 
 {% block content %}
-<div class="ev-container">
-  <div class="ev-workspace">
-    <aside class="ev-sidebar lab-filters" aria-label="Lab filters">
-      <div class="ev-sidebar-top">
+<div class="ev-container workspace-container">
+  <div class="ev-workspace workspace-grid">
+    <aside id="labs-sidebar" class="ev-sidebar workspace-sidebar sidebar-drawer-panel" data-sidebar-panel aria-label="Lab filters">
+      <div class="ev-sidebar-top workspace-sidebar-top">
         <div class="sidebar-group">
           <div class="sidebar-heading">Lab Views</div>
           <a
@@ -70,13 +70,18 @@
     </aside>
 
     <main aria-labelledby="page-title">
-      <header class="ev-header">
+      <div class="sidebar-drawer-toolbar">
+        <button type="button" class="sidebar-drawer-toggle" data-sidebar-toggle="labs-sidebar" aria-controls="labs-sidebar" aria-expanded="false">
+          <span aria-hidden="true">☰</span><span>Filters</span>
+        </button>
+      </div>
+      <header class="ev-header workspace-header">
         <div>
           <h1 id="page-title" class="ev-title">Labs &amp; Reservations</h1>
           <p class="ev-subtitle">Browse lab facilities and reserve one available time slot per lab.</p>
         </div>
 
-        <form method="get" action="{{ url_for('labs_pages.labs') }}" class="ev-search-box">
+        <form method="get" action="{{ url_for('labs_pages.labs') }}" class="ev-search-box workspace-search">
           <input type="hidden" name="view" value="{{ active_view }}">
           {% if active_department %}
             <input type="hidden" name="department" value="{{ active_department }}">
@@ -88,7 +93,7 @@
             id="labSearchInput"
             name="q"
             value="{{ search_query }}"
-            class="ev-search-input"
+            class="ev-search-input workspace-search-input"
             placeholder="Search labs, departments, rooms..."
             aria-label="Search labs"
           >

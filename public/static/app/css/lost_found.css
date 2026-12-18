@@ -41,26 +41,6 @@
   gap: 24px;
 }
 
-.btn-post-sidebar {
-  width: 100%;
-  background-color: #1d4ed8;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 13px 16px;
-  border-radius: 12px;
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: background-color 0.15s ease;
-}
-
-.btn-post-sidebar:hover {
-  background-color: #1e40af;
-}
-
 .sidebar-group {
   display: flex;
   flex-direction: column;

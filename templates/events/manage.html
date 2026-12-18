@@ -4,49 +4,109 @@
 {% block body_class %}events-admin{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/events-admin.css') }}">
 {% endblock %}
 
 {% block content %}
 <div class="event-admin-page">
-  <header class="page-head">
-    <div class="titles">
-      <h1>Manage Events</h1>
-      <p>Create and manage workshops, hackathons, and club activities at FOE-AU.</p>
-    </div>
-    <div class="head-actions">
-      <a class="btn btn-primary add-event" href="{{ url_for('event_management_pages.new_event') }}">+ Add event</a>
-    </div>
-  </header>
+  <div class="ev-container workspace-container">
+    <div class="ev-workspace workspace-grid">
+      <aside id="event-management-sidebar" class="ev-sidebar workspace-sidebar sidebar-drawer-panel" data-sidebar-panel aria-label="Event management navigation">
+        <div class="ev-sidebar-top workspace-sidebar-top">
+          <a href="{{ url_for('event_management_pages.new_event') }}" class="btn-post-sidebar">+ Add Event</a>
+          <div class="sidebar-group">
+            <div class="sidebar-heading">Event Management</div>
+            <a
+              href="{{ url_for('event_management_pages.index', view='all', category=active_category) }}"
+              class="sidebar-item{% if active_view == 'all' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">📋</span><span>All Events</span></span>
+              <span class="sidebar-count">{{ all_event_count }}</span>
+            </a>
+            <a
+              href="{{ url_for('event_management_pages.index', view='registered', category=active_category) }}"
+              class="sidebar-item{% if active_view == 'registered' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">✅</span><span>My Registrations</span></span>
+              <span class="sidebar-count">{{ counts.registered }}</span>
+            </a>
+            <a
+              href="{{ url_for('event_management_pages.index', view='starred', category=active_category) }}"
+              class="sidebar-item{% if active_view == 'starred' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">⭐</span><span>Starred Events</span></span>
+              <span class="sidebar-count">{{ counts.starred }}</span>
+            </a>
+            <a
+              href="{{ url_for('event_management_pages.index', view='open', category=active_category) }}"
+              class="sidebar-item{% if active_view == 'open' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🟢</span><span>Open Spots</span></span>
+              <span class="sidebar-count">{{ counts.open }}</span>
+            </a>
+            <a
+              href="{{ url_for('event_management_pages.index', view='ended', category=active_category) }}"
+              class="sidebar-item{% if active_view == 'ended' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🕒</span><span>Ended Events</span></span>
+              <span class="sidebar-count">{{ counts.ended }}</span>
+            </a>
+          </div>
+          <div class="sidebar-group">
+            <div class="sidebar-heading">Categories</div>
+            <a
+              href="{{ url_for('event_management_pages.index', view=active_view) }}"
+              class="sidebar-item{% if not active_category %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🗂️</span><span>All Categories</span></span>
+            </a>
+            {% for category in categories %}
+              <a
+                href="{{ url_for('event_management_pages.index', view=active_view, category=category) }}"
+                class="sidebar-item{% if active_category|lower == category|lower %} active{% endif %}"
+              >
+                <span class="sidebar-item-left"><span aria-hidden="true">📌</span><span>{{ category }}</span></span>
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      </aside>
 
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-      <div class="flash-list" role="status">
-        {% for category, message in messages %}
-          <p class="flash-msg {{ category }}">{{ message }}</p>
-        {% endfor %}
-      </div>
-    {% endif %}
-  {% endwith %}
+      <main>
+        <div class="sidebar-drawer-toolbar">
+          <button type="button" class="sidebar-drawer-toggle" data-sidebar-toggle="event-management-sidebar" aria-controls="event-management-sidebar" aria-expanded="false">
+            <span aria-hidden="true">☰</span><span>Filters</span>
+          </button>
+        </div>
+        <header class="page-head workspace-header">
+          <div class="titles">
+            <h1>Manage Events</h1>
+            <p>Create and manage workshops, hackathons, and club activities at FOE-AU.</p>
+          </div>
+          <div class="head-actions workspace-header-actions">
+            <label class="search workspace-search">
+              <span aria-hidden="true">⌕</span>
+              <input type="search" id="event-search" class="workspace-search-input" placeholder="Search events, organizers, or locations..." aria-label="Search events">
+            </label>
+            <a class="btn btn-primary add-event" href="{{ url_for('event_management_pages.new_event') }}">+ Add event</a>
+          </div>
+        </header>
 
-  <div class="filter-row">
-    <div class="pills" role="group" aria-label="Filter by category">
-      <button type="button" class="pill" data-filter="all" aria-pressed="true">All Events</button>
-      {% for category in categories %}
-        <button type="button" class="pill" data-filter="{{ category|lower }}" aria-pressed="false">{{ category }}</button>
-      {% endfor %}
-    </div>
-    <label class="search">
-      <span aria-hidden="true">⌕</span>
-      <input type="search" id="event-search" placeholder="Search events, organizers, or locations..." aria-label="Search events">
-    </label>
-  </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-list" role="status">
+              {% for category, message in messages %}
+                <p class="flash-msg {{ category }}">{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
 
-  <section class="event-grid" id="event-grid" aria-label="Events to manage">
+        <section class="event-grid" id="event-grid" aria-label="Events to manage">
     {% for event in events %}
       <article
         class="event-card"
-        data-category="{{ event.category|lower }}"
         data-search="{{ event.event_name }} {{ event.organizer }} {{ event.location }} {{ event.category }}"
       >
         <div class="top">
@@ -66,34 +126,29 @@
     {% else %}
       <p class="empty-state">No events have been created yet. Add an event to get started.</p>
     {% endfor %}
-  </section>
-  <p class="no-results" id="no-results" hidden>No events match your search.</p>
+        </section>
+        <p class="no-results" id="no-results" hidden>No events match your search.</p>
+      </main>
+    </div>
+  </div>
 </div>
 
 <script>
   const cards = [...document.querySelectorAll('.event-card')];
-  const filters = [...document.querySelectorAll('.pill')];
   const search = document.getElementById('event-search');
   const noResults = document.getElementById('no-results');
-  let activeFilter = 'all';
 
   function filterEvents() {
     const term = search.value.trim().toLowerCase();
     let visibleCount = 0;
     cards.forEach((card) => {
-      const matchesCategory = activeFilter === 'all' || card.dataset.category === activeFilter;
       const matchesSearch = card.dataset.search.toLowerCase().includes(term);
-      card.hidden = !(matchesCategory && matchesSearch);
+      card.hidden = !matchesSearch;
       if (!card.hidden) visibleCount += 1;
     });
     noResults.hidden = visibleCount > 0;
   }
 
-  filters.forEach((button) => button.addEventListener('click', () => {
-    filters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
-    activeFilter = button.dataset.filter;
-    filterEvents();
-  }));
   search.addEventListener('input', filterEvents);
 </script>
 {% endblock %}

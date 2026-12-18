@@ -80,6 +80,15 @@
           <label for="lab-notes">Lab notes</label>
           <textarea id="lab-notes" name="notes" rows="4" placeholder="Optional instructions or equipment notes">{{ request.form.get('notes', lab.notes if lab else '') }}</textarea>
         </div>
+        {% if lab %}
+          <label class="notification-checkbox field-full">
+            <input type="checkbox" name="notify_students" value="on" {% if request.form.get('notify_students') %}checked{% endif %}>
+            <span>
+              <strong>Notify registered students about this update</strong>
+              <small>Sends an in-app and push notification to all currently registered students.</small>
+            </span>
+          </label>
+        {% endif %}
       </div>
       <div class="form-actions">
         <a class="btn btn-outline" href="{{ url_for('labs_pages.labs') }}">Cancel</a>
@@ -110,11 +119,7 @@
                   <span class="pill-status pill-status--unavailable">Unavailable</span>
                 {% endif %}
                 <span class="action">
-                  {% if not reservation_count %}
-                    <a class="btn" href="{{ url_for('labs_pages.edit_lab', lab_id=lab.id, slot_id=slot.id) }}">Edit</a>
-                  {% else %}
-                    <span>Reserved</span>
-                  {% endif %}
+                  <a class="btn" href="{{ url_for('labs_pages.edit_lab', lab_id=lab.id, slot_id=slot.id) }}">Edit</a>
                   <form method="post" action="{{ url_for('labs_pages.toggle_slot', lab_id=lab.id, slot_id=slot.id) }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <button class="btn" type="submit">{{ "Deactivate" if slot.is_active else "Activate" }}</button>
@@ -132,9 +137,6 @@
         {% if selected_slot %}
           <h2 id="slot-form-title">Edit slot</h2>
           <p class="sub">{{ selected_slot.date.strftime('%a, %d %b %Y') }} &middot; {{ lab.name }}</p>
-          {% if selected_slot_reservations %}
-            <p class="note">This slot has active reservations and cannot be edited.</p>
-          {% else %}
             <form method="post" action="{{ url_for('labs_pages.update_slot', lab_id=lab.id, slot_id=selected_slot.id) }}">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <div class="row">
@@ -165,13 +167,19 @@
                   <option value="unavailable" {% if availability == 'unavailable' %}selected{% endif %}>Unavailable</option>
                 </select>
               </div>
+              <label class="notification-checkbox">
+                <input type="checkbox" name="notify_students" value="on" {% if request.form.get('notify_students') %}checked{% endif %}>
+                <span>
+                  <strong>Notify registered students about this update</strong>
+                  <small>Sends an in-app and push notification to all currently registered students.</small>
+                </span>
+              </label>
               <p class="note">Existing reservations are preserved.</p>
               <div class="actions">
                 <a class="btn btn-outline" href="{{ url_for('labs_pages.edit_lab', lab_id=lab.id) }}">Cancel</a>
                 <button class="btn btn-primary" type="submit">Save changes</button>
               </div>
             </form>
-          {% endif %}
         {% else %}
           <h2 id="slot-form-title">Add slot</h2>
           <p class="sub">{{ lab.name }}</p>
@@ -213,7 +221,7 @@
       </section>
     </section>
 
-    <form class="delete-lab-form js-confirm-form" method="post" action="{{ url_for('labs_pages.delete_lab', lab_id=lab.id) }}" data-confirm="Delete {{ lab.name }}? This cannot be undone.">
+    <form class="delete-lab-form js-confirm-form" method="post" action="{{ url_for('labs_pages.delete_lab', lab_id=lab.id) }}" data-confirm="Delete {{ lab.name }}? This cannot be undone." data-confirm-title="Delete lab?" data-confirm-ok="Delete lab" data-confirm-variant="danger">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline" type="submit">Delete lab</button>
     </form>

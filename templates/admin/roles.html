@@ -133,7 +133,14 @@
           aria-controls="edit-account-dialog-{{ profile.id }}"
         >Edit</button>
         {% if profile.id != g.current_user.id %}
-          <form method="post" action="{{ url_for('admin_roles_pages.delete_account', profile_id=profile.id) }}" data-confirm-delete="{{ profile.name }}">
+          <form
+            method="post"
+            action="{{ url_for('admin_roles_pages.delete_account', profile_id=profile.id) }}"
+            data-confirm="Delete the account for {{ profile.name }} and its related data?"
+            data-confirm-title="Delete account?"
+            data-confirm-ok="Delete"
+            data-confirm-variant="danger"
+          >
             <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <button class="role-delete-trigger" type="submit">Delete</button>
           </form>

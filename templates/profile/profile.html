@@ -45,7 +45,7 @@
         <input type="file" id="photo-file" name="profile_photo" accept="image/png,image/jpeg" hidden>
         <div class="photo-actions">
           <button type="button" class="btn-upload" id="upload">Upload New Photo</button>
-          <button type="submit" class="btn-remove" name="action" value="remove" {% if not profile.profile_image_url %}disabled{% endif %}>Remove</button>
+          <button type="submit" class="btn-remove" name="action" value="remove" data-confirm="Remove your profile photo?" data-confirm-title="Remove photo?" data-confirm-ok="Remove" data-confirm-variant="danger" {% if not profile.profile_image_url %}disabled{% endif %}>Remove</button>
         </div>
         <p class="photo-hint">JPG or PNG, max 2MB</p>
         <p class="photo-error" id="photo-error" role="alert" hidden></p>

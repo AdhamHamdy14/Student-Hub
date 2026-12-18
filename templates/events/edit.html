@@ -45,15 +45,29 @@
           </div>
           <div class="field">
             <label for="category">Category</label>
-            <input id="category" name="category" type="text" maxlength="255" list="event-categories" value="{{ request.form.get('category', event.category if event else '') }}" required>
-            <datalist id="event-categories">
-              <option value="Hands-on Workshop">
-              <option value="Hackathon">
-              <option value="Contest">
-              <option value="Tech Talk">
-              <option value="Seminar">
-              <option value="Demo Day">
-            </datalist>
+            <div class="category-combobox" id="category-combobox">
+              <input
+                id="category"
+                name="category"
+                type="text"
+                maxlength="255"
+                value="{{ request.form.get('category', event.category if event else '') }}"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="event-category-list"
+                aria-expanded="false"
+                autocomplete="off"
+                required
+              >
+              <ul id="event-category-list" class="category-options" role="listbox" hidden>
+                <li role="option" data-value="Hands-on Workshop">Hands-on Workshop</li>
+                <li role="option" data-value="Hackathon">Hackathon</li>
+                <li role="option" data-value="Contest">Contest</li>
+                <li role="option" data-value="Tech Talk">Tech Talk</li>
+                <li role="option" data-value="Seminar">Seminar</li>
+                <li role="option" data-value="Demo Day">Demo Day</li>
+              </ul>
+            </div>
           </div>
         </div>
         <div class="field">
@@ -65,6 +79,15 @@
           <textarea id="agenda" name="agenda">{{ request.form.get('agenda', event.agenda if event else '') }}</textarea>
         </div>
         <p class="note">Changes will appear on the student event page after saving.</p>
+        {% if event %}
+          <label class="notification-checkbox">
+            <input type="checkbox" name="notify_students" value="on" {% if request.form.get('notify_students') %}checked{% endif %}>
+            <span>
+              <strong>Notify registered students about this update</strong>
+              <small>Sends an in-app and push notification to all currently registered students.</small>
+            </span>
+          </label>
+        {% endif %}
       </div>
     </section>
 
@@ -91,12 +114,29 @@
             <input id="capacity" name="capacity" type="number" min="1" value="{{ request.form.get('capacity', event.capacity if event and event.capacity is not none else '') }}">
           </div>
           <div class="field">
-            <label for="registration_status">Registration status</label>
+            <label for="registration_status_trigger">Registration status</label>
             {% set status = request.form.get('registration_status', event.registration_status if event else 'open') %}
-            <select id="registration_status" name="registration_status">
-              <option value="open" {% if status == 'open' %}selected{% endif %}>Open</option>
-              <option value="closed" {% if status == 'closed' %}selected{% endif %}>Closed</option>
-            </select>
+            <div class="category-combobox" id="registration-status-combobox">
+              <input
+                id="registration_status"
+                name="registration_status"
+                type="hidden"
+                value="{{ status }}"
+              >
+              <button
+                class="custom-dropdown-trigger"
+                id="registration_status_trigger"
+                type="button"
+                role="combobox"
+                aria-controls="registration-status-list"
+                aria-expanded="false"
+                aria-haspopup="listbox"
+              >{% if status == 'closed' %}Closed{% else %}Open{% endif %}</button>
+              <ul id="registration-status-list" class="category-options" role="listbox" hidden>
+                <li role="option" data-value="open" aria-selected="{{ 'true' if status != 'closed' else 'false' }}">Open</li>
+                <li role="option" data-value="closed" aria-selected="{{ 'true' if status == 'closed' else 'false' }}">Closed</li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>
@@ -110,4 +150,9 @@
     </section>
   </form>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='app/js/event-category-combobox.js') }}" defer></script>
+<script src="{{ url_for('static', filename='app/js/event-registration-dropdown.js') }}" defer></script>
 {% endblock %}

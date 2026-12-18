@@ -320,6 +320,7 @@ class Notification(db.Model):
     profile_id = db.Column(db.BigInteger, db.ForeignKey("profile.id"), nullable=False)
     title = db.Column(db.String(255), nullable=False)
     description = db.Column(db.Text, nullable=False)
+    url = db.Column(db.String(255), nullable=True)
     created_at = db.Column(
         db.DateTime,
         nullable=False,

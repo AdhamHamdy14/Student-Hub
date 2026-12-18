@@ -140,6 +140,9 @@
           method="POST"
           class="js-confirm-form"
           data-confirm="Are you sure you want to cancel your registration?"
+          data-confirm-title="Cancel registration?"
+          data-confirm-ok="Cancel registration"
+          data-confirm-variant="primary"
           style="margin-top: 10px;"
         >
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">

@@ -6,7 +6,10 @@ from sqlalchemy.exc import IntegrityError
 
 from models import Lab, LabReservation, LabSlot, Profile, db
 from services.csrf import csrf_protect
-from services.notifications import create_student_notification
+from services.notifications import (
+    create_student_notification,
+    create_student_notifications,
+)
 from services.roles import (
     ADMIN_ROLE,
     TA_DEPARTMENTS,
@@ -79,6 +82,81 @@ def _active_reservation_count(slot):
         LabReservation.slot_id == slot.id,
         LabReservation.status != "cancelled",
     ).count()
+
+
+def _registered_lab_profiles(lab_id):
+    reservations = (
+        LabReservation.query.join(Profile)
+        .join(LabSlot)
+        .filter(
+            LabSlot.lab_id == lab_id,
+            LabReservation.status != "cancelled",
+            Profile.role == STUDENT_ROLE,
+        )
+        .all()
+    )
+    return [reservation.profile for reservation in reservations]
+
+
+def _registered_slot_profiles(slot_id):
+    reservations = (
+        LabReservation.query.join(Profile)
+        .filter(
+            LabReservation.slot_id == slot_id,
+            LabReservation.status != "cancelled",
+            Profile.role == STUDENT_ROLE,
+        )
+        .all()
+    )
+    return [reservation.profile for reservation in reservations]
+
+
+def _lab_change_summary(lab, previous):
+    changes = []
+    if lab.room != previous["room"]:
+        changes.append(f"room changed to {lab.room}")
+    if lab.capacity != previous["capacity"]:
+        changes.append(f"capacity changed to {lab.capacity}")
+    if lab.status != previous["status"]:
+        changes.append(f"status changed to {lab.status}")
+    if lab.name != previous["name"]:
+        changes.append(f"name changed to {lab.name}")
+
+    if not changes:
+        return "Lab details have been updated."
+    return "Lab updated: " + "; ".join(changes) + "."
+
+
+def _slot_change_summary(slot, previous):
+    changes = []
+    if slot.date != previous["date"]:
+        changes.append(f"date changed to {slot.date.strftime('%a, %d %b %Y')}")
+    if slot.start_time != previous["start_time"] or slot.end_time != previous["end_time"]:
+        changes.append(
+            f"time changed to {slot.start_time.strftime('%H:%M')}–"
+            f"{slot.end_time.strftime('%H:%M')}"
+        )
+    if slot.capacity != previous["capacity"]:
+        changes.append(f"capacity changed to {slot.capacity}")
+    if slot.is_active != previous["is_active"]:
+        changes.append(
+            "availability changed to available"
+            if slot.is_active
+            else "availability changed to unavailable"
+        )
+
+    if not changes:
+        return "Lab slot details have been updated."
+    return "Lab slot updated: " + "; ".join(changes) + "."
+
+
+def _notification_count_message(noun, count):
+    if count is None:
+        return f"{noun} updated, but notifications could not be sent."
+    if count == 0:
+        return f"{noun} updated. No registered students to notify."
+    student_word = "student" if count == 1 else "students"
+    return f"{noun} updated and notification sent to {count} registered {student_word}."
 
 
 def _slot_reservation_for(slot, profile_id):
@@ -159,10 +237,93 @@ def labs():
     labs_list = Lab.query.order_by(Lab.department.asc(), Lab.name.asc()).all()
     manager_department = ta_department_for_role(role)
     if role == ADMIN_ROLE or manager_department is not None:
+        department_filter = request.args.get("department", "").strip()
+        status_filter = request.args.get("status", "").strip().lower()
+        view_filter = request.args.get("view", "all").strip().lower()
+        all_lab_count = len(labs_list)
+        departments = sorted(
+            {lab.department for lab in labs_list if lab.department}
+        )
+        if department_filter:
+            labs_list = [
+                lab
+                for lab in labs_list
+                if (lab.department or "").lower() == department_filter.lower()
+            ]
+        if status_filter in LAB_STATUSES:
+            labs_list = [
+                lab for lab in labs_list if lab.status == status_filter
+            ]
+
+        active_reservations = (
+            LabReservation.query.filter(
+                LabReservation.profile_id == g.current_user.id,
+                LabReservation.status != "cancelled",
+            )
+            .all()
+        )
+        reserved_lab_ids = {
+            reservation.slot.lab_id for reservation in active_reservations
+        }
+        now = datetime.now()
+        all_slots = (
+            LabSlot.query.filter(
+                LabSlot.is_active.is_(True),
+                LabSlot.date >= date.today(),
+            )
+            .all()
+        )
+        slot_counts = _reservation_counts_by_slot(
+            [slot.id for slot in all_slots]
+        )
+        available_lab_ids = {
+            slot.lab_id
+            for slot in all_slots
+            if datetime.combine(slot.date, slot.end_time) >= now
+            and slot_counts.get(slot.id, 0) < slot.capacity
+        }
+        counts = {
+            "all": all_lab_count,
+            "mine": len(
+                {
+                    lab.id
+                    for lab in labs_list
+                    if lab.id in reserved_lab_ids
+                }
+            ),
+            "available": sum(
+                lab.status == "available"
+                and lab.id in available_lab_ids
+                for lab in labs_list
+            ),
+        }
+        if view_filter == "mine":
+            labs_list = [
+                lab for lab in labs_list if lab.id in reserved_lab_ids
+            ]
+        elif view_filter == "available":
+            labs_list = [
+                lab
+                for lab in labs_list
+                if lab.status == "available"
+                and lab.id in available_lab_ids
+            ]
+        else:
+            view_filter = "all"
+
         return render_template(
             "labs/manage.html",
             labs=labs_list,
             manager_department=manager_department,
+            departments=departments,
+            active_department=department_filter,
+            active_status=status_filter if status_filter in LAB_STATUSES else "",
+            active_view=view_filter,
+            counts=counts,
+            sidebar_booking_count=len(
+                _upcoming_reservations(active_reservations)
+            ),
+            all_lab_count=all_lab_count,
         )
 
     active_reservations = (
@@ -332,7 +493,6 @@ def book_lab(lab_id):
 
 @labs_pages.get("/labs/bookings")
 def my_lab_bookings():
-    _require_student_reservation_access()
     bookings = _upcoming_reservations(
         LabReservation.query.filter(
             LabReservation.profile_id == g.current_user.id,
@@ -507,10 +667,24 @@ def update_lab(lab_id):
     if lab_data is None:
         return _render_lab_editor(lab, status_code=400)
 
+    previous = {
+        field: getattr(lab, field)
+        for field in ("name", "room", "capacity", "status")
+    }
     for field, value in lab_data.items():
         setattr(lab, field, value)
     db.session.commit()
-    flash("Lab updated.", "success")
+
+    if request.form.get("notify_students"):
+        sent = create_student_notifications(
+            _registered_lab_profiles(lab.id),
+            "Lab updated",
+            _lab_change_summary(lab, previous),
+            url_for("labs_pages.book_lab", lab_id=lab.id),
+        )
+        flash(_notification_count_message("Lab", sent), "success")
+    else:
+        flash("Lab updated.", "success")
     return redirect(url_for("labs_pages.lab_saved", lab_id=lab.id))
 
 
@@ -562,22 +736,30 @@ def update_slot(lab_id, slot_id):
     _require_lab_manager(lab)
     slot = LabSlot.query.filter_by(id=slot_id, lab_id=lab.id).first_or_404()
 
-    if _active_reservation_count(slot):
-        flash("A slot with active reservations cannot be edited.", "error")
-        return redirect(
-            url_for("labs_pages.edit_lab", lab_id=lab.id, slot_id=slot.id)
-        )
-
     slot_data = _parse_slot_form(lab)
     if slot_data is None:
         return redirect(
             url_for("labs_pages.edit_lab", lab_id=lab.id, slot_id=slot.id)
         )
 
+    previous = {
+        field: getattr(slot, field)
+        for field in ("date", "start_time", "end_time", "capacity", "is_active")
+    }
     for field, value in slot_data.items():
         setattr(slot, field, value)
     db.session.commit()
-    flash("Lab slot updated.", "success")
+
+    if request.form.get("notify_students"):
+        sent = create_student_notifications(
+            _registered_slot_profiles(slot.id),
+            "Lab slot updated",
+            _slot_change_summary(slot, previous),
+            url_for("labs_pages.book_lab", lab_id=lab.id),
+        )
+        flash(_notification_count_message("Lab slot", sent), "success")
+    else:
+        flash("Lab slot updated.", "success")
     return redirect(
         url_for("labs_pages.lab_saved", lab_id=lab.id, slot_id=slot.id)
     )

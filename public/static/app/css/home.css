@@ -556,6 +556,15 @@
   font-weight: 650;
 }
 
+.notif-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.notif-title a:hover {
+  color: #1d4ed8;
+}
+
 .notif-time {
   flex: 0 0 auto;
   color: #9ca3af;

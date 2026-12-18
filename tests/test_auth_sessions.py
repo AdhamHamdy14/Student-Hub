@@ -700,13 +700,83 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b'id="primary-navigation"', page.data)
         self.assertIn(b'href="/home" class="nav-link active">Home</a>', page.data)
         self.assertIn(b'class="user-account-link" href="/profile/"', page.data)
+        self.assertIn(b'class="footer-links"', page.data)
+        self.assertIn(b"Privacy &amp; Policy", page.data)
+        self.assertIn(b"Terms of Services", page.data)
+        self.assertIn(b"User Guide", page.data)
+        self.assertIn(b'class="user-pill mobile-user-pill"', page.data)
+        self.assertLess(
+            page.data.index(b'<nav class="nav-links"'),
+            page.data.index(b'class="user-pill mobile-user-pill"'),
+        )
         self.assertNotIn(b"mobile-profile-option", page.data)
         self.assertIn(b"Test Student", page.data)
+        self.assertIn(b'id="confirmation-modal"', page.data)
+        self.assertIn(b'role="dialog"', page.data)
+        self.assertIn(b'aria-modal="true"', page.data)
+        self.assertIn(b"flatpickr@4.6.13/dist/flatpickr.min.css", page.data)
+        self.assertIn(b"flatpickr@4.6.13/dist/flatpickr.min.js", page.data)
 
         script = client.get("/static/app/js/base.js")
         self.assertEqual(script.status_code, 200)
         self.assertIn(b"initializeMobileNavigation", script.data)
+        self.assertIn(b"initializeConfirmationModal", script.data)
+        self.assertIn(b"initializeDateTimePickers", script.data)
+        self.assertIn(b"initializeSidebarDrawers", script.data)
+        self.assertIn(b"disableMobile: true", script.data)
+        self.assertNotIn(b"window.confirm", script.data)
         script.close()
+
+        base_css = client.get("/static/app/css/base.css")
+        self.assertEqual(base_css.status_code, 200)
+        self.assertIn(b"flex-direction: column;", base_css.data)
+        self.assertIn(b"display: flex;", base_css.data)
+        self.assertIn(b"justify-content: flex-start;", base_css.data)
+        self.assertIn(b"flex-wrap: nowrap;", base_css.data)
+        self.assertIn(b"sidebar-drawer.css", page.data)
+        self.assertIn(b"padding: 0.65rem 1rem;", base_css.data)
+        self.assertIn(b"margin-top: auto;", base_css.data)
+        self.assertIn(b"order: 2;", base_css.data)
+        self.assertIn(b"flex-wrap: wrap;", base_css.data)
+        self.assertIn(b"display: contents;", base_css.data)
+        self.assertIn(b".btn-primary,", base_css.data)
+        self.assertIn(b".btn-primary:visited,", base_css.data)
+        self.assertIn(b".btn-primary:active", base_css.data)
+        self.assertIn(b"color: #ffffff;", base_css.data)
+        self.assertIn(b"text-decoration: none;", base_css.data)
+        self.assertIn(b"height: 44px;", base_css.data)
+        self.assertIn(b"line-height: 1.25;", base_css.data)
+        self.assertIn(b"box-sizing: border-box;", base_css.data)
+        base_css.close()
+
+        drawer_css = client.get("/static/app/css/sidebar-drawer.css")
+        self.assertEqual(drawer_css.status_code, 200)
+        self.assertIn(b"sidebar-drawer-toolbar", drawer_css.data)
+        self.assertIn(b"sidebar-drawer-backdrop", drawer_css.data)
+        self.assertIn(b"transform: translateX", drawer_css.data)
+        self.assertIn(b".btn-post-sidebar", drawer_css.data)
+        self.assertIn(b"background-color: #1d4ed8;", drawer_css.data)
+        self.assertIn(b"color: #ffffff;", drawer_css.data)
+        self.assertIn(b"padding: 13px 16px;", drawer_css.data)
+        self.assertIn(b"border-radius: 12px;", drawer_css.data)
+        self.assertIn(b"font-size: 14px;", drawer_css.data)
+        self.assertIn(b"font-weight: 600;", drawer_css.data)
+        self.assertIn(b"transition: background-color 0.15s ease;", drawer_css.data)
+        drawer_css.close()
+
+        workspace_css = client.get("/static/app/css/workspace.css")
+        self.assertEqual(workspace_css.status_code, 200)
+        self.assertIn(b"grid-template-columns: 265px", workspace_css.data)
+        self.assertIn(b"gap: 28px;", workspace_css.data)
+        self.assertIn(b"width: 330px;", workspace_css.data)
+        self.assertIn(b"height: 42px;", workspace_css.data)
+        self.assertIn(b"padding: 0 14px;", workspace_css.data)
+        self.assertIn(b"body.events-admin .page", workspace_css.data)
+        self.assertIn(b"body.labs-admin .page", workspace_css.data)
+        self.assertIn(b"padding: 38px 56px 28px;", workspace_css.data)
+        self.assertIn(b".event-admin-page .ev-container", workspace_css.data)
+        self.assertIn(b".lab-admin-page .ev-container", workspace_css.data)
+        workspace_css.close()
 
     def test_legal_pages_have_a_back_link(self):
         client = app.test_client()
@@ -1311,10 +1381,13 @@ class AuthenticationSessionTests(unittest.TestCase):
         labs_page = client.get("/labs")
 
         self.assertEqual(labs_page.status_code, 200)
-        self.assertIn(b"lab-filters", labs_page.data)
+        self.assertIn(b"workspace-sidebar", labs_page.data)
+        self.assertIn(b'data-sidebar-toggle="labs-sidebar"', labs_page.data)
+        self.assertIn(b'id="labs-sidebar"', labs_page.data)
+        self.assertIn(b"sidebar-drawer-toolbar", labs_page.data)
         self.assertIn(b"lab-grid", labs_page.data)
-        self.assertIn(b'class="ev-search-box"', labs_page.data)
-        self.assertIn(b'class="ev-workspace"', labs_page.data)
+        self.assertIn(b'class="ev-search-box workspace-search"', labs_page.data)
+        self.assertIn(b'class="ev-workspace workspace-grid"', labs_page.data)
         self.assertIn(b'class="events-grid"', labs_page.data)
         self.assertLess(
             labs_page.data.index(b'id="page-title"'),
@@ -1751,11 +1824,35 @@ class AuthenticationSessionTests(unittest.TestCase):
 
         self.assertEqual(events_page.status_code, 200)
         self.assertIn(b'class="events-student"', events_page.data)
-        self.assertIn(b'class="events-container"', events_page.data)
+        self.assertIn(b'data-sidebar-toggle="events-sidebar"', events_page.data)
+        self.assertIn(b'id="events-sidebar"', events_page.data)
+        self.assertIn(b"sidebar-drawer-toolbar", events_page.data)
+        self.assertIn(b'class="ev-container workspace-container"', events_page.data)
+        self.assertIn(b'class="ev-workspace workspace-grid"', events_page.data)
+        self.assertIn(b'class="ev-sidebar workspace-sidebar sidebar-drawer-panel"', events_page.data)
         self.assertLess(
-            events_page.data.index(b'class="events-filters"'),
+            events_page.data.index(b'class="sidebar-drawer-toolbar"'),
             events_page.data.index(b'id="eventSearchInput"'),
         )
+
+    def test_student_marketplace_pages_include_shared_sidebar_drawer_toolbar(self):
+        client = app.test_client()
+        self.login(client)
+
+        for path, panel_id, action in [
+            ("/used-items", "used-items-sidebar", "+ Post an Item"),
+            ("/lost-found", "lost-found-sidebar", "+ Report an Item"),
+        ]:
+            with self.subTest(path=path):
+                response = client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(
+                    f'data-sidebar-toggle="{panel_id}"'.encode(),
+                    response.data,
+                )
+                self.assertIn(f'id="{panel_id}"'.encode(), response.data)
+                self.assertIn(action.encode(), response.data)
+                self.assertIn(b"sidebar-drawer-toolbar", response.data)
 
     def test_student_events_page_shows_low_seat_badges(self):
         with app.app_context():
@@ -1907,6 +2004,9 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b"labs-admin.css", labs_page.data)
         css_response = client.get("/static/app/css/labs-admin.css")
         self.assertEqual(css_response.status_code, 200)
+        self.assertIn(b"body.labs-admin .nav-link", css_response.data)
+        self.assertIn(b"padding: 0.65rem 1rem;", css_response.data)
+        self.assertIn(b"gap: 4px;", css_response.data)
         css_response.close()
         self.assertEqual(client.get("/labs/1/edit").status_code, 200)
         with client.session_transaction() as auth_session:
@@ -1971,6 +2071,39 @@ class AuthenticationSessionTests(unittest.TestCase):
         edit_page = client.get("/labs/1/edit")
         self.assertEqual(edit_page.status_code, 200)
         self.assertIn(b"Design Lab", edit_page.data)
+        self.assertIn(b'name="notify_students"', edit_page.data)
+        manage_page = client.get("/labs")
+        self.assertEqual(manage_page.status_code, 200)
+        self.assertIn(b'class="ev-sidebar workspace-sidebar sidebar-drawer-panel"', manage_page.data)
+        self.assertIn(b"Lab Management", manage_page.data)
+        self.assertIn(b"Add Lab", manage_page.data)
+        self.assertIn(b"All Departments", manage_page.data)
+        self.assertIn(b"All Statuses", manage_page.data)
+        self.assertIn(b"Lab Management", manage_page.data)
+        self.assertIn(b"My Reservations", manage_page.data)
+        self.assertIn(b"My Bookings", manage_page.data)
+        self.assertIn(b'class="btn-post-sidebar">+ Add Lab', manage_page.data)
+        self.assertNotIn(
+            b'<span aria-hidden="true">\xef\xbc\x8b</span><span>Add Lab',
+            manage_page.data,
+        )
+        self.assertIn(b"Available", manage_page.data)
+        self.assertIn(b"Maintenance", manage_page.data)
+        self.assertIn(b"Closed", manage_page.data)
+        self.assertNotIn(b'class="lab-pills"', manage_page.data)
+        self.assertNotIn(b'class="lab-pill"', manage_page.data)
+        self.assertIn(b'class="lab-search workspace-search"', manage_page.data)
+        self.assertIn(b'class="page-head workspace-header"', manage_page.data)
+        self.assertIn(b'class="ev-workspace workspace-grid"', manage_page.data)
+        self.assertNotIn(
+            b'class="sidebar-drawer-action">+ Add Lab',
+            manage_page.data,
+        )
+        closed_page = client.get("/labs?status=closed")
+        self.assertEqual(closed_page.status_code, 200)
+        self.assertNotIn(b"Design Lab", closed_page.data)
+        self.assertEqual(client.get("/labs/bookings").status_code, 200)
+        self.assertIn(b"events.css", manage_page.data)
         response = client.post(
             "/labs/1/update",
             data={
@@ -2010,6 +2143,7 @@ class AuthenticationSessionTests(unittest.TestCase):
         )
         self.assertEqual(edit_slot.status_code, 200)
         self.assertIn(b"Edit slot", edit_slot.data)
+        self.assertIn(b'name="notify_students"', edit_slot.data)
         response = client.post(
             f"/labs/{lab_id}/slots/{slot_id}/update",
             data={
@@ -2029,6 +2163,127 @@ class AuthenticationSessionTests(unittest.TestCase):
             slot = db.session.get(LabSlot, slot_id)
             self.assertEqual(slot.date.isoformat(), "2026-12-21")
             self.assertFalse(slot.is_active)
+
+    def test_lab_and_slot_update_notifications_target_only_active_students(self):
+        with app.app_context():
+            profile = db.session.get(Profile, 1)
+            profile.role = "admin"
+            db.session.add_all(
+                [
+                    Profile(
+                        id=2,
+                        name="Active Student",
+                        primary_email="active-lab@example.com",
+                        password_hash=generate_password_hash("password123"),
+                        department="Testing",
+                    ),
+                    Profile(
+                        id=3,
+                        name="Cancelled Student",
+                        primary_email="cancelled-lab@example.com",
+                        password_hash=generate_password_hash("password123"),
+                        department="Testing",
+                    ),
+                    Profile(
+                        id=4,
+                        name="Admin",
+                        primary_email="admin-lab@example.com",
+                        password_hash=generate_password_hash("password123"),
+                        role="admin",
+                        department="Testing",
+                    ),
+                ]
+            )
+            lab = Lab(
+                name="Notification Lab",
+                department="CSE",
+                capacity=20,
+                room="101",
+            )
+            db.session.add(lab)
+            db.session.flush()
+            slot = LabSlot(
+                lab_id=lab.id,
+                date=date(2026, 12, 20),
+                start_time=time_of_day(10, 0),
+                end_time=time_of_day(12, 0),
+                capacity=10,
+            )
+            db.session.add(slot)
+            db.session.flush()
+            db.session.add_all(
+                [
+                    LabReservation(profile_id=2, slot_id=slot.id),
+                    LabReservation(
+                        profile_id=3,
+                        slot_id=slot.id,
+                        status="cancelled",
+                    ),
+                    LabReservation(profile_id=4, slot_id=slot.id),
+                ]
+            )
+            db.session.commit()
+            lab_id = lab.id
+            slot_id = slot.id
+
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, f"/labs/{lab_id}/edit")
+
+        with patch("services.notifications.send_push_notification") as send_push:
+            lab_response = client.post(
+                f"/labs/{lab_id}/update",
+                data={
+                    "name": "Notification Lab",
+                    "room": "102",
+                    "capacity": "20",
+                    "status": "available",
+                    "department": "CSE",
+                    "notify_students": "on",
+                    "_csrf_token": csrf,
+                },
+            )
+            slot_response = client.post(
+                f"/labs/{lab_id}/slots/{slot_id}/update",
+                data={
+                    "date": "2026-12-21",
+                    "start_time": "11:00",
+                    "end_time": "13:00",
+                    "capacity": "10",
+                    "availability": "available",
+                    "notify_students": "on",
+                    "_csrf_token": csrf,
+                },
+            )
+
+        self.assertEqual(lab_response.status_code, 302)
+        self.assertEqual(slot_response.status_code, 302)
+        self.assertIn(
+            b"notification sent to 1 registered student",
+            client.get(lab_response.location).data,
+        )
+        self.assertIn(
+            b"notification sent to 1 registered student",
+            client.get(slot_response.location).data,
+        )
+        self.assertEqual(send_push.call_count, 2)
+        self.assertEqual(
+            [call.args[0] for call in send_push.call_args_list],
+            [2, 2],
+        )
+        with app.app_context():
+            notifications = Notification.query.filter_by(profile_id=2).order_by(
+                Notification.id
+            ).all()
+            self.assertEqual(
+                [notification.title for notification in notifications],
+                ["Lab updated", "Lab slot updated"],
+            )
+            self.assertIn("room changed to 102", notifications[0].description)
+            self.assertIn("date changed to", notifications[1].description)
+            self.assertEqual(notifications[0].url, f"/labs/{lab_id}")
+            self.assertEqual(Notification.query.filter_by(profile_id=3).count(), 0)
+            self.assertEqual(Notification.query.filter_by(profile_id=4).count(), 0)
 
     def test_event_manager_can_create_events_but_student_cannot_manage_them(self):
         with app.app_context():
@@ -2068,8 +2323,49 @@ class AuthenticationSessionTests(unittest.TestCase):
         )
         self.assertNotIn(b">Manage Events</a>", new_event_page.data)
         self.assertIn(b"Add event", new_event_page.data)
+        self.assertIn(b'class="ev-sidebar workspace-sidebar sidebar-drawer-panel"', manager_client.get("/events/manage/").data)
+        self.assertIn(b"Event Management", manager_client.get("/events/manage/").data)
+        self.assertIn(b"Add Event", manager_client.get("/events/manage/").data)
+        self.assertIn(b"All Categories", manager_client.get("/events/manage/").data)
+        self.assertIn(b"My Registrations", manager_client.get("/events/manage/").data)
+        self.assertIn(b"Starred Events", manager_client.get("/events/manage/").data)
+        self.assertIn(b"Open Spots", manager_client.get("/events/manage/").data)
+        self.assertIn(b"Ended Events", manager_client.get("/events/manage/").data)
+        self.assertIn(b'class="btn-post-sidebar">+ Add Event', manager_client.get("/events/manage/").data)
+        self.assertNotIn(
+            b'<span aria-hidden="true">\xef\xbc\x8b</span><span>Add Event',
+            manager_client.get("/events/manage/").data,
+        )
+        self.assertNotIn(b'class="pills"', manager_client.get("/events/manage/").data)
+        self.assertNotIn(b'class="pill"', manager_client.get("/events/manage/").data)
+        self.assertIn(b'class="search workspace-search"', manager_client.get("/events/manage/").data)
+        self.assertIn(b'class="page-head workspace-header"', manager_client.get("/events/manage/").data)
+        self.assertIn(b'class="ev-workspace workspace-grid"', manager_client.get("/events/manage/").data)
+        self.assertNotIn(
+            b'class="sidebar-drawer-action">+ Add Event',
+            manager_client.get("/events/manage/").data,
+        )
+        self.assertIn(b"events.css", manager_client.get("/events/manage/").data)
+        self.assertIn(b'name="category"', new_event_page.data)
+        self.assertIn(b'role="combobox"', new_event_page.data)
+        self.assertNotIn(b"<datalist", new_event_page.data)
+        self.assertIn(b'name="registration_status"', new_event_page.data)
+        self.assertIn(b'type="hidden"', new_event_page.data)
+        self.assertIn(b'id="registration_status_trigger"', new_event_page.data)
+        self.assertNotIn(b'<select id="registration_status"', new_event_page.data)
         css_response = manager_client.get("/static/app/css/events-admin.css")
         self.assertEqual(css_response.status_code, 200)
+        self.assertIn(b"body.events-admin .nav-link", css_response.data)
+        self.assertIn(b"padding: 0.65rem 1rem;", css_response.data)
+        self.assertIn(b"gap: 4px;", css_response.data)
+        script_response = manager_client.get(
+            "/static/app/js/event-category-combobox.js"
+        )
+        self.assertEqual(script_response.status_code, 200)
+        registration_script = manager_client.get(
+            "/static/app/js/event-registration-dropdown.js"
+        )
+        self.assertEqual(registration_script.status_code, 200)
         with manager_client.session_transaction() as auth_session:
             csrf = auth_session["_csrf_token"]
 
@@ -2109,6 +2405,7 @@ class AuthenticationSessionTests(unittest.TestCase):
         edit_page = manager_client.get(f"/events/manage/{event_id}/edit")
         self.assertEqual(edit_page.status_code, 200)
         self.assertIn(b"Systems Workshop", edit_page.data)
+        self.assertIn(b'name="notify_students"', edit_page.data)
 
         response = manager_client.post(
             f"/events/manage/{event_id}",
@@ -2141,6 +2438,155 @@ class AuthenticationSessionTests(unittest.TestCase):
                 event_name="Systems Workshop Updated"
             ).one()
             self.assertEqual(event.organizer, "Engineering Society")
+
+    def test_event_update_without_notification_checkbox_sends_nothing(self):
+        with app.app_context():
+            profile = db.session.get(Profile, 1)
+            profile.role = "event_manager"
+            db.session.add(
+                Profile(
+                    id=2,
+                    name="Registered Student",
+                    primary_email="registered@example.com",
+                    password_hash=generate_password_hash("password123"),
+                    department="Testing",
+                )
+            )
+            event = Event(
+                event_name="Notification Test",
+                organizer="Student Hub",
+                location="Room 1",
+                date=date(2026, 12, 20),
+                start_time=time_of_day(10, 0),
+                end_time=time_of_day(12, 0),
+                category="Workshop",
+            )
+            db.session.add(event)
+            db.session.flush()
+            db.session.add(
+                EventReservation(profile_id=2, event_id=event.id)
+            )
+            db.session.commit()
+            event_id = event.id
+
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, f"/events/manage/{event_id}/edit")
+
+        with patch("services.notifications.send_push_notification") as send_push:
+            response = client.post(
+                f"/events/manage/{event_id}",
+                data={
+                    "event_name": "Notification Test",
+                    "organizer": "Student Hub",
+                    "location": "Room 2",
+                    "category": "Workshop",
+                    "date": "2026-12-20",
+                    "start_time": "10:00",
+                    "end_time": "12:00",
+                    "registration_status": "open",
+                    "_csrf_token": csrf,
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        send_push.assert_not_called()
+        with app.app_context():
+            self.assertEqual(Notification.query.filter_by(profile_id=2).count(), 0)
+
+    def test_event_update_notification_targets_only_active_student_registrations(self):
+        with app.app_context():
+            profile = db.session.get(Profile, 1)
+            profile.role = "event_manager"
+            db.session.add_all(
+                [
+                    Profile(
+                        id=2,
+                        name="Active Student",
+                        primary_email="active@example.com",
+                        password_hash=generate_password_hash("password123"),
+                        department="Testing",
+                    ),
+                    Profile(
+                        id=3,
+                        name="Cancelled Student",
+                        primary_email="cancelled@example.com",
+                        password_hash=generate_password_hash("password123"),
+                        department="Testing",
+                    ),
+                    Profile(
+                        id=4,
+                        name="Event Manager",
+                        primary_email="manager2@example.com",
+                        password_hash=generate_password_hash("password123"),
+                        role="event_manager",
+                        department="Testing",
+                    ),
+                ]
+            )
+            event = Event(
+                event_name="Notification Test",
+                organizer="Student Hub",
+                location="Room 1",
+                date=date(2026, 12, 20),
+                start_time=time_of_day(10, 0),
+                end_time=time_of_day(12, 0),
+                category="Workshop",
+            )
+            db.session.add(event)
+            db.session.flush()
+            db.session.add_all(
+                [
+                    EventReservation(profile_id=2, event_id=event.id),
+                    EventReservation(
+                        profile_id=3,
+                        event_id=event.id,
+                        status="cancelled",
+                    ),
+                    EventReservation(profile_id=4, event_id=event.id),
+                ]
+            )
+            db.session.commit()
+            event_id = event.id
+
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, f"/events/manage/{event_id}/edit")
+
+        with patch("services.notifications.send_push_notification") as send_push:
+            response = client.post(
+                f"/events/manage/{event_id}",
+                data={
+                    "event_name": "Notification Test",
+                    "organizer": "Student Hub",
+                    "location": "Room 2",
+                    "category": "Workshop",
+                    "date": "2026-12-20",
+                    "start_time": "10:00",
+                    "end_time": "12:00",
+                    "registration_status": "open",
+                    "notify_students": "on",
+                    "_csrf_token": csrf,
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(
+            b"notification sent to 1 registered student",
+            client.get(response.location).data,
+        )
+        send_push.assert_called_once()
+        self.assertEqual(send_push.call_args.args[0], 2)
+        with app.app_context():
+            notification = Notification.query.filter_by(profile_id=2).one()
+            self.assertEqual(notification.title, "Event updated")
+            self.assertIn("location changed to Room 2", notification.description)
+            self.assertEqual(
+                notification.url,
+                f"/events/{event_id}",
+            )
+            self.assertEqual(Notification.query.filter_by(profile_id=3).count(), 0)
+            self.assertEqual(Notification.query.filter_by(profile_id=4).count(), 0)
 
 
 if __name__ == "__main__":

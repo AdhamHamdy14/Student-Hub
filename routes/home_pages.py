@@ -73,6 +73,7 @@ def home():
                 "id": n.id,
                 "title": n.title,
                 "description": n.description,
+                "url": n.url,
                 "is_read": n.is_read,
                 "time_ago": _relative_time(n.created_at),
                 "accent_class": "is-read" if n.is_read else accent_classes[idx % len(accent_classes)],

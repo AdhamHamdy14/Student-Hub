@@ -54,6 +54,9 @@
         method="post"
         class="inline-form js-confirm-form"
         data-confirm="Cancel your registration for {{ event.event_name }}?"
+        data-confirm-title="Cancel registration?"
+        data-confirm-ok="Cancel registration"
+        data-confirm-variant="primary"
       >
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn-event-cancel-soft">Cancel Registration</button>

@@ -9,11 +9,11 @@
 {% endblock %}
 
 {% block content %}
-<div class="ev-container">
-  <div class="ev-workspace">
+<div class="ev-container workspace-container">
+  <div class="ev-workspace workspace-grid">
     <!-- Left Vertical Sidebar (Unified with Lost & Found and Used Items) -->
-    <aside class="ev-sidebar">
-      <div class="ev-sidebar-top">
+    <aside id="events-sidebar" class="ev-sidebar workspace-sidebar sidebar-drawer-panel" data-sidebar-panel>
+      <div class="ev-sidebar-top workspace-sidebar-top">
         <div class="sidebar-group">
           <div class="sidebar-heading">Event Views</div>
           <a href="{{ url_for('events_pages.events', view='all', category=active_category, q=search_query) }}"
@@ -61,13 +61,18 @@
 
     <!-- Main Content -->
     <main>
-      <header class="ev-header">
+      <div class="sidebar-drawer-toolbar">
+        <button type="button" class="sidebar-drawer-toggle" data-sidebar-toggle="events-sidebar" aria-controls="events-sidebar" aria-expanded="false">
+          <span aria-hidden="true">☰</span><span>Filters</span>
+        </button>
+      </div>
+      <header class="ev-header workspace-header">
         <div>
           <h1 class="ev-title">Campus Events &amp; Workshops</h1>
           <p class="ev-subtitle">Discover student chapter workshops, technical talks, and competitions at FOE-AU.</p>
         </div>
 
-        <form method="get" action="{{ url_for('events_pages.events') }}" class="ev-search-box">
+        <form method="get" action="{{ url_for('events_pages.events') }}" class="ev-search-box workspace-search">
           <input type="hidden" name="view" value="{{ active_view }}">
           {% if active_category %}
           <input type="hidden" name="category" value="{{ active_category }}">
@@ -78,7 +83,7 @@
             id="eventSearchInput"
             name="q"
             value="{{ search_query }}"
-            class="ev-search-input"
+            class="ev-search-input workspace-search-input"
             placeholder="Search events, organizers, rooms..."
             aria-label="Search events"
           >
@@ -191,6 +196,9 @@
                   method="post"
                   class="inline-form js-confirm-form"
                   data-confirm="Cancel your registration for {{ ev.event_name }}?"
+                  data-confirm-title="Cancel registration?"
+                  data-confirm-ok="Cancel registration"
+                  data-confirm-variant="primary"
                 >
                   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn-event-cancel-sm">Cancel</button>

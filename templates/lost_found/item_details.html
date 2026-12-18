@@ -140,7 +140,7 @@
           <div class="section-label">Manage Post</div>
 
           {% if is_owner %}
-          <form method="post" action="{{ url_for('lost_found_pages.mark_returned', item_id=item.id) }}" class="js-confirm-form" data-confirm="Confirm this item was returned to its original owner? This post will be automatically deleted from the database.">
+          <form method="post" action="{{ url_for('lost_found_pages.mark_returned', item_id=item.id) }}" class="js-confirm-form" data-confirm="Confirm this item was returned to its original owner? This post will be automatically deleted from the database." data-confirm-title="Confirm return?" data-confirm-ok="Mark returned" data-confirm-variant="primary">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-returned-full">🤝 Mark as Returned to Owner</button>
           </form>
@@ -152,7 +152,7 @@
             {% endif %}
 
             {% if can_delete %}
-            <form method="post" action="{{ url_for('lost_found_pages.delete_item', item_id=item.id) }}" class="manage-delete-form js-confirm-form" data-confirm="Delete this post permanently?">
+            <form method="post" action="{{ url_for('lost_found_pages.delete_item', item_id=item.id) }}" class="manage-delete-form js-confirm-form" data-confirm="Delete this post permanently?" data-confirm-title="Delete post?" data-confirm-ok="Delete" data-confirm-variant="danger">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn-delete-post">🗑️ Delete Post</button>
             </form>

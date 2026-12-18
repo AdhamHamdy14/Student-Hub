@@ -13,8 +13,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='app/css/base.css') }}">
   {% block extra_head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/workspace.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/sidebar-drawer.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <svg width="0" height="0" style="position:absolute">
@@ -58,7 +61,7 @@
           <a href="{{ url_for('admin_roles_pages.index') }}" class="nav-link{% if request.endpoint.startswith('admin_roles_pages.') %} active{% endif %}">Manage Roles</a>
         {% endif %}
       </nav>
-      <div class="user-pill">
+      <div class="user-pill mobile-user-pill">
         <a class="user-account-link" href="{{ url_for('profile_pages.index') }}">
           <div class="avatar">{{ g.current_user.name[:1]|upper }}</div>
           <div class="user-details">
@@ -79,10 +82,36 @@
   </main>
 
   <footer class="footer">
-    <div class="footer-left"><a href="{{ url_for('privacy_policy') }}">Privacy &amp; Policy</a><a href="{{ url_for('terms_of_service') }}">Terms of Services</a></div>
+    <div class="footer-links">
+      <div class="footer-left">
+        <a href="{{ url_for('privacy_policy') }}">Privacy &amp; Policy</a>
+        <a href="{{ url_for('terms_of_service') }}">Terms of Services</a>
+      </div>
+      <div class="footer-right">
+        <a href="{{ url_for('user_guide') }}">User Guide</a>
+      </div>
+    </div>
     <div class="footer-center">© 2026 Student Hub. All rights reserved.</div>
-    <div class="footer-right"><a href="{{ url_for('user_guide') }}">User Guide</a></div>
   </footer>
+  <div
+    class="confirm-modal"
+    id="confirmation-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirmation-title"
+    aria-describedby="confirmation-message"
+    hidden
+  >
+    <div class="confirm-modal-card">
+      <h2 id="confirmation-title">Confirm action</h2>
+      <p id="confirmation-message"></p>
+      <div class="confirm-modal-actions">
+        <button class="confirm-modal-cancel" id="confirmation-cancel" type="button">Cancel</button>
+        <button class="confirm-modal-action confirm-modal-action--primary" id="confirmation-action" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" defer></script>
   <script src="{{ url_for('static', filename='app/js/base.js') }}" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>

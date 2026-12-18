@@ -67,15 +67,4 @@ document.addEventListener("DOMContentLoaded", () => {
     ticketBox.appendChild(copyBtn);
   }
 
-  // 4. Confirmation prompt for Cancel Registration
-  document.querySelectorAll(".js-confirm-form").forEach((form) => {
-    form.addEventListener("submit", (event) => {
-      const msg =
-        form.getAttribute("data-confirm") ||
-        "Are you sure you want to cancel your registration for this event?";
-      if (!window.confirm(msg)) {
-        event.preventDefault();
-      }
-    });
-  });
 });

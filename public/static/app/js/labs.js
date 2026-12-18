@@ -63,17 +63,6 @@ document.addEventListener("DOMContentLoaded", () => {
     updateReservationSummary();
   }
 
-  document.querySelectorAll(".js-confirm-form").forEach((form) => {
-    form.addEventListener("submit", (event) => {
-      const message =
-        form.dataset.confirm ||
-        "Are you sure you want to cancel this reservation?";
-      if (!window.confirm(message)) {
-        event.preventDefault();
-      }
-    });
-  });
-
   const reservationForm = document.getElementById("labReservationForm");
   if (reservationForm) {
     reservationForm.addEventListener("submit", () => {

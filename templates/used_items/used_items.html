@@ -8,11 +8,11 @@
 {% endblock %}
 
 {% block content %}
-<div class="ui-container">
-  <div class="ui-workspace">
+<div class="ui-container workspace-container">
+  <div class="ui-workspace workspace-grid">
     <!-- Left Vertical Sidebar -->
-    <aside class="ui-sidebar">
-      <div class="ui-sidebar-top">
+    <aside id="used-items-sidebar" class="ui-sidebar workspace-sidebar sidebar-drawer-panel" data-sidebar-panel>
+      <div class="ui-sidebar-top workspace-sidebar-top">
         <a href="{{ url_for('used_items_pages.create_item') }}" class="btn-post-sidebar">+ Post an Item</a>
 
         <div class="sidebar-group">
@@ -62,13 +62,19 @@
 
     <!-- Main Content -->
     <main class="ui-main">
-      <div class="ui-header">
+      <div class="sidebar-drawer-toolbar">
+        <a href="{{ url_for('used_items_pages.create_item') }}" class="sidebar-drawer-action">+ Post an Item</a>
+        <button type="button" class="sidebar-drawer-toggle" data-sidebar-toggle="used-items-sidebar" aria-controls="used-items-sidebar" aria-expanded="false">
+          <span aria-hidden="true">☰</span><span>Filters</span>
+        </button>
+      </div>
+      <div class="ui-header workspace-header">
         <div>
           <h1 class="ui-title">Browse Used Items</h1>
           <p class="ui-subtitle">List unneeded tools or books for sale or free donation, and coordinate with peers via WhatsApp.</p>
         </div>
 
-        <form method="get" action="{{ url_for('used_items_pages.used_items') }}" class="ui-search-form">
+        <form method="get" action="{{ url_for('used_items_pages.used_items') }}" class="ui-search-form workspace-search">
           <input type="hidden" name="view" value="{{ active_view }}">
           {% if active_category %}
           <input type="hidden" name="category" value="{{ active_category }}">
@@ -78,7 +84,7 @@
             type="search"
             name="q"
             value="{{ search_query }}"
-            class="ui-search-input"
+            class="ui-search-input workspace-search-input"
             placeholder="Search Arduino, T-square, books..."
           >
         </form>
@@ -151,7 +157,7 @@
             {% endif %}
 
             {% if card.can_delete %}
-            <form method="post" action="{{ url_for('used_items_pages.delete_item', item_id=card.id) }}" class="inline-form js-confirm-form" data-confirm="Delete this listing permanently?">
+            <form method="post" action="{{ url_for('used_items_pages.delete_item', item_id=card.id) }}" class="inline-form js-confirm-form" data-confirm="Delete this listing permanently?" data-confirm-title="Delete listing?" data-confirm-ok="Delete" data-confirm-variant="danger">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn-icon-action btn-danger-icon" title="Delete listing">🗑️</button>
             </form>

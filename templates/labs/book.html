@@ -193,6 +193,9 @@
               action="{{ url_for('labs_pages.cancel_slot_reservation', lab_id=lab.id, slot_id=existing_reservation.slot_id) }}"
               class="js-confirm-form"
               data-confirm="Cancel your reservation for {{ lab.name }}?"
+              data-confirm-title="Cancel reservation?"
+              data-confirm-ok="Cancel reservation"
+              data-confirm-variant="primary"
             >
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn-event-cancel btn-full">Cancel Reservation</button>

@@ -79,13 +79,4 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 5. Confirmation prompt for Delete & Mark as Sold / Given Away
-  document.querySelectorAll(".js-confirm-form").forEach((form) => {
-    form.addEventListener("submit", (event) => {
-      const msg = form.getAttribute("data-confirm") || "Are you sure?";
-      if (!window.confirm(msg)) {
-        event.preventDefault();
-      }
-    });
-  });
 });

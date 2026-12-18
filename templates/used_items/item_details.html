@@ -96,7 +96,7 @@
           <div class="section-label">Manage Listing</div>
 
           {% if is_owner %}
-          <form method="post" action="{{ url_for('used_items_pages.mark_sold', item_id=item.id) }}" class="js-confirm-form" data-confirm="Mark this item as {{ 'given away' if item.listing_type == 'free' else 'sold' }}? This listing will be automatically removed from the database.">
+          <form method="post" action="{{ url_for('used_items_pages.mark_sold', item_id=item.id) }}" class="js-confirm-form" data-confirm="Mark this item as {{ 'given away' if item.listing_type == 'free' else 'sold' }}? This listing will be automatically removed from the database." data-confirm-title="Complete listing?" data-confirm-ok="{{ 'Mark given away' if item.listing_type == 'free' else 'Mark sold' }}" data-confirm-variant="primary">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-completed-full">
               {{ '🤝 Mark as Given Away' if item.listing_type == 'free' else '🤝 Mark as Sold' }}
@@ -110,7 +110,7 @@
             {% endif %}
 
             {% if can_delete %}
-            <form method="post" action="{{ url_for('used_items_pages.delete_item', item_id=item.id) }}" class="manage-delete-form js-confirm-form" data-confirm="Delete this listing permanently?">
+            <form method="post" action="{{ url_for('used_items_pages.delete_item', item_id=item.id) }}" class="manage-delete-form js-confirm-form" data-confirm="Delete this listing permanently?" data-confirm-title="Delete listing?" data-confirm-ok="Delete" data-confirm-variant="danger">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn-delete-post">🗑️ Delete Listing</button>
             </form>

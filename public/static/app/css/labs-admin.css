@@ -20,12 +20,16 @@ body.labs-admin .page {
   color: var(--lab-ink);
 }
 
-.lab-admin-page a {
+.lab-admin-page .ev-container {
+  padding: 0;
+}
+
+.lab-admin-page a:not(.btn-post-sidebar):not(.btn-primary) {
   color: inherit;
   text-decoration: none;
 }
 
-.lab-admin-page button,
+.lab-admin-page button:not(.btn-primary),
 .lab-admin-page input,
 .lab-admin-page select {
   font: inherit;
@@ -86,7 +90,6 @@ body.labs-admin .page {
 }
 
 .lab-admin-page .btn-primary {
-  color: #fff;
   background: var(--lab-primary);
 }
 
@@ -120,18 +123,8 @@ body.labs-admin .page {
   white-space: nowrap;
 }
 
-.lab-admin-page .lab-filters {
-  width: 100%;
-  margin-top: 28px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
 .lab-admin-page .lab-search {
-  width: 340px;
+  width: 100%;
   max-width: 100%;
   height: 40px;
   padding: 0 14px;
@@ -159,33 +152,6 @@ body.labs-admin .page {
 
 .lab-admin-page .lab-search:focus-within {
   border-color: var(--lab-primary);
-}
-
-.lab-admin-page .lab-pills {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.lab-admin-page .lab-pill {
-  min-height: 39px;
-  padding: 0 18px;
-  color: #374151;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.lab-admin-page .lab-pill[aria-pressed="true"] {
-  color: #fff;
-  background: #111827;
-  border-color: #111827;
-}
-
-.lab-admin-page .lab-pill:hover:not([aria-pressed="true"]) {
-  border-color: #9ca3af;
 }
 
 .lab-admin-page .lab-grid {
@@ -220,10 +186,57 @@ body.labs-admin .page {
 }
 
 .lab-admin-page .lab-card p {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--lab-muted);
   font-size: 14px;
   line-height: 18px;
+}
+
+.lab-admin-page .notification-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  background: #f9fafb;
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.lab-admin-page .notification-checkbox input {
+  width: 18px;
+  min-height: 18px;
+  margin-top: 1px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  accent-color: var(--lab-primary);
+}
+
+.lab-admin-page .notification-checkbox span {
+  display: grid;
+  gap: 3px;
+}
+
+.lab-admin-page .notification-checkbox strong {
+  color: var(--lab-ink);
+  font-size: 14px;
+}
+
+.lab-admin-page .notification-checkbox small {
+  color: var(--lab-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.lab-admin-page .lab-card p + p {
+  margin-top: 6px;
+}
+
+.lab-admin-page .lab-card p:last-of-type {
+  margin-bottom: 21px;
 }
 
 .lab-admin-page .student-slot-list {
@@ -683,24 +696,33 @@ body.labs-admin .page {
 @media (max-width: 1100px) {
   body.labs-admin .navbar {
     height: auto;
-    padding: 12px 24px;
+    padding: 10px 24px;
     flex-wrap: wrap;
     gap: 8px;
   }
 
   body.labs-admin .nav-links {
     position: static;
-    order: 3;
+    order: 1;
     width: 100%;
     height: auto;
+    display: flex;
+    flex-direction: column;
     overflow-x: visible;
-    gap: 18px;
-    flex-wrap: wrap;
+    gap: 4px;
+    flex-wrap: nowrap;
     transform: none;
   }
 
   body.labs-admin .nav-link {
-    padding: 8px 0;
+    height: 44px;
+    min-height: 44px;
+    padding: 0.65rem 1rem;
+    border-radius: 10px;
+    box-sizing: border-box;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.25;
     white-space: nowrap;
   }
 
@@ -719,7 +741,7 @@ body.labs-admin .page {
 
 @media (max-width: 720px) {
   body.labs-admin .navbar {
-    padding: 12px 16px;
+    padding: 8px 16px;
   }
 
   body.labs-admin .user-pill {
@@ -728,14 +750,28 @@ body.labs-admin .page {
 
   body.labs-admin .footer {
     height: auto;
-    padding: 16px;
+    padding: 16px 20px 18px;
     flex-direction: column;
-    gap: 8px;
+    align-items: center;
+    gap: 12px;
+  }
+
+  body.labs-admin .footer-links {
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
   }
 
   body.labs-admin .footer-left,
-  body.labs-admin .footer-center,
   body.labs-admin .footer-right {
+    flex: none;
+    gap: 16px;
+  }
+
+  body.labs-admin .footer-center {
+    order: 2;
     flex: none;
     text-align: center;
   }

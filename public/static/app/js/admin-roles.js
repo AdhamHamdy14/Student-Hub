@@ -59,14 +59,6 @@ function initializeAccountDialog() {
   search?.addEventListener("input", filterAccounts);
   roleFilter?.addEventListener("change", filterAccounts);
 
-  document.querySelectorAll("[data-confirm-delete]").forEach((form) => {
-    form.addEventListener("submit", (event) => {
-      const accountName = form.getAttribute("data-confirm-delete");
-      if (!window.confirm(`Delete the account for "${accountName}" and its related data?`)) {
-        event.preventDefault();
-      }
-    });
-  });
 }
 
 document.addEventListener("DOMContentLoaded", initializeAccountDialog);

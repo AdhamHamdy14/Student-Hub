@@ -22,10 +22,6 @@ function initializeProfilePage() {
     photoForm?.requestSubmit();
   });
 
-  document.getElementById("remove")?.addEventListener("click", (event) => {
-    if (!window.confirm("Remove your profile photo?")) event.preventDefault();
-  });
-
   document.getElementById("focus-backup")?.addEventListener("click", () => {
     document.getElementById("backup-email")?.focus();
   });

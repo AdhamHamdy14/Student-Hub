@@ -147,7 +147,13 @@
         {% for notification in notifications %}
         <article class="notif {{ notification.accent_class }} {% if notification.is_read %}is-read{% endif %}">
           <div class="notif-top">
-            <h3 class="notif-title">{{ notification.title }}</h3>
+            <h3 class="notif-title">
+              {% if notification.url %}
+                <a href="{{ notification.url }}">{{ notification.title }}</a>
+              {% else %}
+                {{ notification.title }}
+              {% endif %}
+            </h3>
             <time class="notif-time">{{ notification.time_ago }}</time>
           </div>
           <p>{{ notification.description }}</p>

@@ -4,50 +4,117 @@
 {% block body_class %}labs-admin{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-admin.css') }}">
 {% endblock %}
 
 {% block content %}
 <div class="lab-admin-page">
-  <header class="page-head">
-    <div class="titles">
-      <h1>Manage Labs</h1>
-      <p>Add labs and manage their details and available slots.</p>
-    </div>
-    <div class="head-actions">
-      <a class="btn btn-primary add-btn" href="{{ url_for('labs_pages.new_lab') }}">+ Add lab</a>
-    </div>
-  </header>
+  <div class="ev-container workspace-container">
+    <div class="ev-workspace workspace-grid">
+      <aside id="lab-management-sidebar" class="ev-sidebar workspace-sidebar sidebar-drawer-panel" data-sidebar-panel aria-label="Lab management navigation">
+        <div class="ev-sidebar-top workspace-sidebar-top">
+          <a href="{{ url_for('labs_pages.new_lab') }}" class="btn-post-sidebar">+ Add Lab</a>
+          <div class="sidebar-group">
+            <div class="sidebar-heading">Lab Management</div>
+            <a
+              href="{{ url_for('labs_pages.labs', view='all', department=active_department, status=active_status) }}"
+              class="sidebar-item{% if active_view == 'all' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🧪</span><span>All Labs</span></span>
+              <span class="sidebar-count">{{ all_lab_count }}</span>
+            </a>
+            <a
+              href="{{ url_for('labs_pages.labs', view='mine', department=active_department, status=active_status) }}"
+              class="sidebar-item{% if active_view == 'mine' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">✅</span><span>My Reservations</span></span>
+              <span class="sidebar-count">{{ counts.mine }}</span>
+            </a>
+            <a
+              href="{{ url_for('labs_pages.labs', view='available', department=active_department, status=active_status) }}"
+              class="sidebar-item{% if active_view == 'available' %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🟢</span><span>Available</span></span>
+              <span class="sidebar-count">{{ counts.available }}</span>
+            </a>
+            <a href="{{ url_for('labs_pages.my_lab_bookings') }}" class="sidebar-item">
+              <span class="sidebar-item-left"><span aria-hidden="true">📅</span><span>My Bookings</span></span>
+              <span class="sidebar-count">{{ sidebar_booking_count }}</span>
+            </a>
+          </div>
+          <div class="sidebar-group">
+            <div class="sidebar-heading">Departments</div>
+            <a
+              href="{{ url_for('labs_pages.labs', view=active_view, status=active_status) }}"
+              class="sidebar-item{% if not active_department %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🗂️</span><span>All Departments</span></span>
+            </a>
+            {% for department in departments %}
+              <a
+                href="{{ url_for('labs_pages.labs', view=active_view, department=department, status=active_status) }}"
+                class="sidebar-item{% if active_department|lower == department|lower %} active{% endif %}"
+              >
+                <span class="sidebar-item-left"><span aria-hidden="true">📌</span><span>{{ department }}</span></span>
+              </a>
+            {% endfor %}
+          </div>
+          <div class="sidebar-group">
+            <div class="sidebar-heading">Statuses</div>
+            <a
+              href="{{ url_for('labs_pages.labs', view=active_view, department=active_department) }}"
+              class="sidebar-item{% if not active_status %} active{% endif %}"
+            >
+              <span class="sidebar-item-left"><span aria-hidden="true">🗂️</span><span>All Statuses</span></span>
+            </a>
+            {% for status in ['available', 'maintenance', 'closed'] %}
+              <a
+                href="{{ url_for('labs_pages.labs', view=active_view, department=active_department, status=status) }}"
+                class="sidebar-item{% if active_status == status %} active{% endif %}"
+              >
+                <span class="sidebar-item-left"><span aria-hidden="true">📌</span><span>{{ status|title }}</span></span>
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      </aside>
 
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-      <div class="flash-list" role="status">
-        {% for category, message in messages %}
-          <p class="flash-msg {{ category }}">{{ message }}</p>
-        {% endfor %}
-      </div>
-    {% endif %}
-  {% endwith %}
+      <main>
+        <div class="sidebar-drawer-toolbar">
+          <button type="button" class="sidebar-drawer-toggle" data-sidebar-toggle="lab-management-sidebar" aria-controls="lab-management-sidebar" aria-expanded="false">
+            <span aria-hidden="true">☰</span><span>Filters</span>
+          </button>
+        </div>
+        <header class="page-head workspace-header">
+          <div class="titles">
+            <h1>Manage Labs</h1>
+            <p>Add labs and manage their details and available slots.</p>
+          </div>
+          <div class="head-actions workspace-header-actions">
+            <label class="lab-search workspace-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="lab-search" class="workspace-search-input" type="search" placeholder="Search labs..." aria-label="Search labs">
+            </label>
+            <a class="btn btn-primary add-btn" href="{{ url_for('labs_pages.new_lab') }}">+ Add lab</a>
+          </div>
+        </header>
 
-  <div class="lab-filters">
-    <div class="lab-pills" role="group" aria-label="Filter labs by status">
-      <button type="button" class="lab-pill" data-filter="all" aria-pressed="true">All labs</button>
-      <button type="button" class="lab-pill" data-filter="available" aria-pressed="false">Available</button>
-      <button type="button" class="lab-pill" data-filter="maintenance" aria-pressed="false">Maintenance</button>
-      <button type="button" class="lab-pill" data-filter="closed" aria-pressed="false">Closed</button>
-    </div>
-    <label class="lab-search">
-      <span aria-hidden="true">⌕</span>
-      <input id="lab-search" type="search" placeholder="Search labs..." aria-label="Search labs">
-    </label>
-  </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-list" role="status">
+              {% for category, message in messages %}
+                <p class="flash-msg {{ category }}">{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
 
-  <section class="lab-grid" id="lab-grid" aria-label="Labs to manage">
+        <section class="lab-grid" id="lab-grid" aria-label="Labs to manage">
     {% for lab in labs %}
       {% set can_manage = g.current_user.role == admin_role or manager_department == lab.department %}
       <article
         class="lab-card"
-        data-status="{{ lab.status }}"
         data-search="{{ lab.name }} {{ lab.department or '' }} {{ lab.room }}"
       >
         <header>
@@ -69,34 +136,29 @@
     {% else %}
       <p class="empty-state">No labs have been added yet.</p>
     {% endfor %}
-  </section>
-  <p class="no-results" id="no-labs" hidden>No labs match your search.</p>
+        </section>
+        <p class="no-results" id="no-labs" hidden>No labs match your search.</p>
+      </main>
+    </div>
+  </div>
 </div>
 
 <script>
   const labCards = [...document.querySelectorAll('.lab-card')];
-  const labFilters = [...document.querySelectorAll('.lab-pill')];
   const labSearch = document.getElementById('lab-search');
   const noLabs = document.getElementById('no-labs');
-  let activeLabFilter = 'all';
 
   function filterLabs() {
     const term = labSearch.value.trim().toLowerCase();
     let visibleCount = 0;
     labCards.forEach((card) => {
-      const matchesStatus = activeLabFilter === 'all' || card.dataset.status === activeLabFilter;
       const matchesSearch = card.dataset.search.toLowerCase().includes(term);
-      card.hidden = !(matchesStatus && matchesSearch);
+      card.hidden = !matchesSearch;
       if (!card.hidden) visibleCount += 1;
     });
     noLabs.hidden = visibleCount > 0;
   }
 
-  labFilters.forEach((button) => button.addEventListener('click', () => {
-    labFilters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
-    activeLabFilter = button.dataset.filter;
-    filterLabs();
-  }));
   labSearch.addEventListener('input', filterLabs);
 </script>
 {% endblock %}

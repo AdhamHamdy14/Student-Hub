@@ -2,36 +2,6 @@
    STUDENT HUB - CAMPUS EVENTS STYLES (events.css)
    ========================================================= */
 
-.ev-container {
-  width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 22px 24px 48px;
-}
-
-/* Unified Workspace Grid (Matches lost_found.css & used_items.css) */
-.ev-workspace {
-  display: grid;
-  grid-template-columns: 265px minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
-}
-
-.ev-sidebar {
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  padding: 22px 16px;
-  position: sticky;
-  top: 20px;
-}
-
-.ev-sidebar-top {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
 .sidebar-group {
   display: flex;
   flex-direction: column;
@@ -98,15 +68,6 @@
 }
 
 /* Main Area Header */
-.ev-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 20px;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-}
-
 .ev-title {
   font-size: 30px;
   font-weight: 700;
@@ -118,33 +79,6 @@
   font-size: 15px;
   color: #6b7280;
   margin: 0;
-}
-
-.ev-search-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 0 14px;
-  height: 42px;
-  width: 330px;
-  max-width: 100%;
-}
-
-.ev-search-box:focus-within {
-  border-color: #1d4ed8;
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
-}
-
-.ev-search-input {
-  width: 100%;
-  border: none;
-  background: transparent;
-  font-size: 14px;
-  color: #111827;
-  outline: none;
 }
 
 /* 3-Column Event Cards Grid */
@@ -728,6 +662,10 @@
 }
 
 @media (max-width: 900px) {
+  .ev-container {
+    padding: 22px 24px 48px;
+  }
+
   .ev-workspace,
   .details-layout {
     grid-template-columns: 1fr;
