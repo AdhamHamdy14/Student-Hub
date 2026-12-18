@@ -1,13 +1,15 @@
 import os
 import time
 import unittest
-from datetime import date, time as time_of_day, timedelta
+from datetime import date, datetime, time as time_of_day, timedelta
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from werkzeug.datastructures import FileStorage
+from pywebpush import WebPushException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
@@ -24,10 +26,14 @@ from models import (
     PendingSignup,
     PasswordReset,
     Profile,
+    PushSubscription,
     StarredEvent,
     db,
     utc_now,
 )
+from services.push_notifications import send_push_notification
+from services.reminders import process_reminders
+from services.image_storage import delete_image, save_image
 from services.password_reset_email import (
     GMAIL_SMTP_PORT,
     GMAIL_SMTP_SERVER,
@@ -44,6 +50,7 @@ class AuthenticationSessionTests(unittest.TestCase):
             SECRET_KEY="test-secret-key",
             MAIL_EMAIL="student-hub@outlook.com",
             MAIL_APP_PASSWORD="test-mail-app-password",
+            CRON_SECRET=None,
         )
         with app.app_context():
             db.drop_all()
@@ -172,6 +179,154 @@ class AuthenticationSessionTests(unittest.TestCase):
             self.assertNotEqual(profile.password_hash, "password123")
             self.assertTrue(check_password_hash(profile.password_hash, "password123"))
 
+    def test_push_subscription_routes_save_and_remove_current_user_endpoint(self):
+        client = app.test_client()
+        self.login(client)
+        csrf = self.csrf_token(client, "/profile/")
+        subscription = {
+            "endpoint": "https://push.example.test/subscription",
+            "keys": {"p256dh": "p256dh-key", "auth": "auth-key"},
+        }
+
+        response = client.post(
+            "/notifications/push/subscribe",
+            json=subscription,
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(response.status_code, 201)
+        with app.app_context():
+            saved = PushSubscription.query.filter_by(profile_id=1).one()
+            self.assertEqual(saved.endpoint, subscription["endpoint"])
+
+        subscription["keys"]["p256dh"] = "updated-p256dh"
+        response = client.post(
+            "/notifications/push/subscribe",
+            json=subscription,
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(response.status_code, 200)
+        with app.app_context():
+            self.assertEqual(PushSubscription.query.filter_by(profile_id=1).count(), 1)
+            self.assertEqual(
+                PushSubscription.query.filter_by(profile_id=1).one().p256dh,
+                "updated-p256dh",
+            )
+
+        response = client.post(
+            "/notifications/push/unsubscribe",
+            json={"endpoint": subscription["endpoint"]},
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(response.status_code, 200)
+        with app.app_context():
+            self.assertEqual(PushSubscription.query.filter_by(profile_id=1).count(), 0)
+
+        response = client.post(
+            "/notifications/push/subscribe",
+            json=subscription,
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_cloudinary_image_upload_and_delete_calls(self):
+        credentials = {
+            "CLOUDINARY_CLOUD_NAME": "student-hub",
+            "CLOUDINARY_API_KEY": "api-key",
+            "CLOUDINARY_API_SECRET": "api-secret",
+        }
+        photo = FileStorage(
+            stream=BytesIO(b"PNG image data"),
+            filename="photo.png",
+            content_type="image/png",
+        )
+
+        with patch.dict(os.environ, credentials, clear=False), patch(
+            "services.image_storage.uploader.upload",
+            return_value={
+                "secure_url": "https://res.cloudinary.com/student-hub/image/upload/v123/student-hub/profiles/photo.png",
+                "public_id": "student-hub/profiles/photo",
+            },
+        ) as upload:
+            with app.app_context():
+                image_url = save_image(photo, "profiles")
+
+        self.assertEqual(
+            image_url,
+            "https://res.cloudinary.com/student-hub/image/upload/v123/student-hub/profiles/photo.png",
+        )
+        upload.assert_called_once()
+        upload_kwargs = upload.call_args.kwargs
+        self.assertEqual(upload_kwargs["folder"], "student-hub/profiles")
+        self.assertEqual(upload_kwargs["quality"], "auto")
+        self.assertEqual(upload_kwargs["fetch_format"], "auto")
+
+        with patch.dict(os.environ, credentials, clear=False), patch(
+            "services.image_storage.uploader.destroy",
+            return_value={"result": "ok"},
+        ) as destroy:
+            with app.app_context():
+                deleted = delete_image(image_url)
+
+        self.assertTrue(deleted)
+        destroy.assert_called_once_with(
+            "student-hub/profiles/photo",
+            invalidate=True,
+        )
+
+    def test_push_delivery_removes_gone_subscription(self):
+        with app.app_context():
+            db.session.add(
+                PushSubscription(
+                    profile_id=1,
+                    endpoint="https://push.example.test/gone",
+                    p256dh="p256dh-key",
+                    auth="auth-key",
+                )
+            )
+            db.session.commit()
+            app.config.update(
+                VAPID_PRIVATE_KEY="test-private-key",
+                VAPID_CLAIMS_EMAIL="push@example.com",
+            )
+
+        with patch(
+            "services.push_notifications.webpush",
+            side_effect=WebPushException(
+                "Gone",
+                response=Mock(status_code=410),
+            ),
+        ):
+            with app.app_context():
+                sent = send_push_notification(
+                    1,
+                    "Test notification",
+                    "Push body",
+                    "/home",
+                )
+                self.assertEqual(sent, 0)
+                self.assertEqual(PushSubscription.query.filter_by(profile_id=1).count(), 0)
+
+    def test_push_profile_control_and_root_service_worker_are_served(self):
+        app.config["VAPID_PUBLIC_KEY"] = "test-public-key"
+        client = app.test_client()
+        self.login(client)
+
+        profile_page = client.get("/profile/")
+        self.assertEqual(profile_page.status_code, 200)
+        self.assertIn(b'link rel="manifest"', profile_page.data)
+        self.assertIn(b'id="push-notifications"', profile_page.data)
+        self.assertIn(b'data-vapid-public-key="test-public-key"', profile_page.data)
+
+        service_worker = client.get("/sw.js")
+        self.assertEqual(service_worker.status_code, 200)
+        self.assertEqual(service_worker.headers["Service-Worker-Allowed"], "/")
+        self.assertIn(b"addEventListener(\"push\"", service_worker.data)
+        service_worker.close()
+
+        manifest = client.get("/static/manifest.json")
+        self.assertEqual(manifest.status_code, 200)
+        self.assertIn(b'"scope": "/"', manifest.data)
+        manifest.close()
+
     def test_signup_verifies_email_before_creating_student_account(self):
         client = app.test_client()
         login_page = client.get("/login")
@@ -219,6 +374,13 @@ class AuthenticationSessionTests(unittest.TestCase):
             ).one()
             self.assertTrue(check_password_hash(pending.code_hash, otp))
             self.assertTrue(check_password_hash(pending.password_hash, "Student123!"))
+
+        otp_page = client.get("/signup/verify")
+        self.assertEqual(otp_page.status_code, 200)
+        self.assertIn(b'href="https://outlook.office.com/mail/"', otp_page.data)
+        self.assertIn(b'target="_blank"', otp_page.data)
+        self.assertIn(b'rel="noopener noreferrer"', otp_page.data)
+        self.assertIn(b">Open Outlook</a>", otp_page.data)
 
         response = client.post(
             "/signup/verify",
@@ -272,6 +434,14 @@ class AuthenticationSessionTests(unittest.TestCase):
                     description="This should be removed with the account.",
                 )
             )
+            db.session.add(
+                PushSubscription(
+                    profile_id=target.id,
+                    endpoint="https://push.example.test/account-delete",
+                    p256dh="p256dh-key",
+                    auth="auth-key",
+                )
+            )
             db.session.commit()
 
         admin_client = app.test_client()
@@ -298,6 +468,10 @@ class AuthenticationSessionTests(unittest.TestCase):
         with app.app_context():
             self.assertIsNone(db.session.get(Profile, 2))
             self.assertEqual(Notification.query.filter_by(profile_id=2).count(), 0)
+            self.assertEqual(
+                PushSubscription.query.filter_by(profile_id=2).count(),
+                0,
+            )
 
     def test_signup_rejects_non_university_email_and_invalid_department(self):
         client = app.test_client()
@@ -652,6 +826,13 @@ class AuthenticationSessionTests(unittest.TestCase):
         with TemporaryDirectory() as upload_folder, patch.dict(
             app.config,
             {"PROFILE_UPLOAD_FOLDER": upload_folder},
+        ), patch.dict(
+            os.environ,
+            {
+                "CLOUDINARY_CLOUD_NAME": "",
+                "CLOUDINARY_API_KEY": "",
+                "CLOUDINARY_API_SECRET": "",
+            },
         ):
             client = app.test_client()
             self.login(client)
@@ -780,6 +961,13 @@ class AuthenticationSessionTests(unittest.TestCase):
             seconds_remaining = (reset_entry.expires_at - utc_now()).total_seconds()
             self.assertGreater(seconds_remaining, 890)
             self.assertLessEqual(seconds_remaining, 900)
+
+        otp_page = client.get("/verify-otp")
+        self.assertEqual(otp_page.status_code, 200)
+        self.assertIn(b'href="https://outlook.office.com/mail/"', otp_page.data)
+        self.assertIn(b'target="_blank"', otp_page.data)
+        self.assertIn(b'rel="noopener noreferrer"', otp_page.data)
+        self.assertIn(b">Open Outlook</a>", otp_page.data)
 
         response = client.post("/verify-otp", data={"digits": list(otp), "_csrf_token": csrf})
         self.assertEqual(response.status_code, 302)
@@ -997,6 +1185,11 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b"Save changes", roles_page.data)
         css_response = admin_client.get("/static/app/css/admin-roles.css")
         self.assertEqual(css_response.status_code, 200)
+        self.assertIn(
+            b"grid-template-columns: minmax(0, 1.25fr) "
+            b"minmax(140px, 0.7fr) 162px;",
+            css_response.data,
+        )
         css_response.close()
         js_response = admin_client.get("/static/app/js/admin-roles.js")
         self.assertEqual(js_response.status_code, 200)
@@ -1180,10 +1373,11 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertEqual(booking_page.data.count(b'data-slot-day='), 2)
         self.assertIn(b'aria-pressed="true"', booking_page.data)
 
-        reserve_response = client.post(
-            "/labs/1/book",
-            data={"_csrf_token": csrf, "slot_id": "1"},
-        )
+        with patch("services.notifications.send_push_notification") as booking_push:
+            reserve_response = client.post(
+                "/labs/1/book",
+                data={"_csrf_token": csrf, "slot_id": "1"},
+            )
         self.assertEqual(reserve_response.status_code, 302)
         self.assertIn("/labs/reservations/", reserve_response.location)
         confirmed_page = client.get(reserve_response.location)
@@ -1195,6 +1389,13 @@ class AuthenticationSessionTests(unittest.TestCase):
                 slot_id=1,
             ).one()
             self.assertEqual(reservation.status, "confirmed")
+            booking_push.assert_called_once_with(
+                1,
+                "Lab reservation confirmed",
+                "Your reservation for CSE Lab on "
+                f"{date.today() + timedelta(days=1)} at 10:00 is confirmed.",
+                "/labs/bookings",
+            )
 
         labs_page = client.get("/labs")
         self.assertNotIn(b"Your upcoming bookings", labs_page.data)
@@ -1203,10 +1404,11 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b'id="bookings-title">My bookings', bookings_page.data)
         self.assertIn(b"CSE Lab", bookings_page.data)
 
-        cancel_response = client.post(
-            "/labs/1/slots/1/cancel",
-            data={"_csrf_token": csrf},
-        )
+        with patch("services.notifications.send_push_notification") as cancel_push:
+            cancel_response = client.post(
+                "/labs/1/slots/1/cancel",
+                data={"_csrf_token": csrf},
+            )
         self.assertEqual(cancel_response.status_code, 302)
         with app.app_context():
             reservation = LabReservation.query.filter_by(
@@ -1214,6 +1416,178 @@ class AuthenticationSessionTests(unittest.TestCase):
                 slot_id=1,
             ).one()
             self.assertEqual(reservation.status, "cancelled")
+            notifications = Notification.query.filter_by(profile_id=1).order_by(
+                Notification.id
+            ).all()
+            self.assertEqual(
+                [notification.title for notification in notifications],
+                ["Lab reservation confirmed", "Lab reservation cancelled"],
+            )
+            cancel_push.assert_called_once_with(
+                1,
+                "Lab reservation cancelled",
+                "Your reservation for CSE Lab on "
+                f"{date.today() + timedelta(days=1)} at 10:00 was cancelled.",
+                "/labs/bookings",
+            )
+
+    def test_lab_reservation_notifications_are_student_only(self):
+        with app.app_context():
+            ta = Profile(
+                id=2,
+                name="Test TA",
+                primary_email="ta@example.com",
+                password_hash=generate_password_hash("password123"),
+                role="ta:CSE",
+                department="CSE",
+            )
+            lab = Lab(
+                id=1,
+                name="CSE Lab",
+                department="CSE",
+                capacity=20,
+                room="101",
+                status="available",
+            )
+            db.session.add_all([ta, lab])
+            db.session.flush()
+            db.session.add(
+                LabSlot(
+                    id=1,
+                    lab_id=lab.id,
+                    date=date.today() + timedelta(days=1),
+                    start_time=time_of_day(10, 0),
+                    end_time=time_of_day(12, 0),
+                    capacity=20,
+                    is_active=True,
+                )
+            )
+            db.session.commit()
+
+        client = app.test_client()
+        self.login(client, email="ta@example.com")
+        csrf = self.csrf_token(client, "/labs")
+        with patch("services.notifications.send_push_notification") as send_push:
+            response = client.post(
+                "/labs/1/book",
+                data={"_csrf_token": csrf, "slot_id": "1"},
+            )
+
+        self.assertEqual(response.status_code, 403)
+        with app.app_context():
+            self.assertEqual(LabReservation.query.filter_by(profile_id=2).count(), 0)
+            self.assertEqual(Notification.query.filter_by(profile_id=2).count(), 0)
+        send_push.assert_not_called()
+
+    def test_24_hour_reminders_are_student_only_and_deduplicated(self):
+        now = datetime(2026, 12, 18, 10, 0)
+        start_at = now + timedelta(hours=23)
+        with app.app_context():
+            ta = Profile(
+                id=2,
+                name="Test TA",
+                primary_email="ta@example.com",
+                password_hash=generate_password_hash("password123"),
+                role="ta:CSE",
+                department="CSE",
+            )
+            event = Event(
+                id=1,
+                event_name="Reminder Event",
+                organizer="Student Hub",
+                location="Room 1",
+                date=start_at.date(),
+                start_time=start_at.time(),
+                end_time=(start_at + timedelta(hours=1)).time(),
+                capacity=20,
+                category="Workshop",
+            )
+            lab = Lab(
+                id=1,
+                name="CSE Lab",
+                department="CSE",
+                capacity=20,
+                room="101",
+                status="available",
+            )
+            db.session.add_all([ta, event, lab])
+            db.session.flush()
+            slot = LabSlot(
+                id=1,
+                lab_id=lab.id,
+                date=start_at.date(),
+                start_time=start_at.time(),
+                end_time=(start_at + timedelta(hours=1)).time(),
+                capacity=20,
+                is_active=True,
+            )
+            db.session.add(slot)
+            db.session.flush()
+            db.session.add_all(
+                [
+                    EventReservation(
+                        profile_id=1,
+                        event_id=event.id,
+                        reminder=True,
+                    ),
+                    EventReservation(
+                        profile_id=ta.id,
+                        event_id=event.id,
+                        reminder=True,
+                    ),
+                    LabReservation(profile_id=1, slot_id=slot.id),
+                    LabReservation(profile_id=ta.id, slot_id=slot.id),
+                ]
+            )
+            db.session.commit()
+
+        with patch("services.reminders.send_push_notification") as send_push:
+            with app.app_context():
+                first = process_reminders(now)
+                second = process_reminders(now)
+                self.assertEqual(first, {"events": 1, "labs": 1})
+                self.assertEqual(second, {"events": 0, "labs": 0})
+                self.assertEqual(
+                    Notification.query.filter_by(profile_id=1).count(),
+                    2,
+                )
+                self.assertEqual(
+                    Notification.query.filter_by(profile_id=2).count(),
+                    0,
+                )
+                event_reservation = EventReservation.query.filter_by(
+                    profile_id=1,
+                    event_id=1,
+                ).one()
+                lab_reservation = LabReservation.query.filter_by(
+                    profile_id=1,
+                    slot_id=1,
+                ).one()
+                self.assertEqual(event_reservation.reminder_sent_at, now)
+                self.assertEqual(lab_reservation.reminder_sent_at, now)
+
+        self.assertEqual(send_push.call_count, 2)
+
+    def test_reminder_cron_endpoint_requires_configured_secret(self):
+        app.config["CRON_SECRET"] = "cron-secret"
+        client = app.test_client()
+
+        response = client.post("/api/cron/send-reminders")
+        self.assertEqual(response.status_code, 401)
+
+        with patch("routes.reminders_pages.process_reminders") as process:
+            process.return_value = {"events": 1, "labs": 2}
+            response = client.post(
+                "/api/cron/send-reminders",
+                headers={"Authorization": "Bearer cron-secret"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            {"status": "ok", "events": 1, "labs": 2},
+        )
+        process.assert_called_once_with()
 
     def test_student_cannot_reserve_second_slot_in_same_lab(self):
         with app.app_context():

@@ -50,6 +50,12 @@ class Profile(db.Model):
     used_items = db.relationship("UsedItem", back_populates="seller", lazy=True)
     lost_and_found_reports = db.relationship("LostAndFound", back_populates="reporter", lazy=True)
     notifications = db.relationship("Notification", back_populates="profile", lazy=True)
+    push_subscriptions = db.relationship(
+        "PushSubscription",
+        back_populates="profile",
+        cascade="all, delete-orphan",
+        lazy=True,
+    )
     password_resets = db.relationship("PasswordReset", back_populates="profile", lazy=True)
     saved_items = db.relationship("SavedItem", back_populates="profile", lazy=True)
     starred_events = db.relationship("StarredEvent", back_populates="profile", lazy=True)
@@ -124,6 +130,7 @@ class LabReservation(db.Model):
         default=utc_now,
         server_default=db.func.current_timestamp(),
     )
+    reminder_sent_at = db.Column(db.DateTime, nullable=True)
 
     __table_args__ = (
         Index(
@@ -201,6 +208,7 @@ class EventReservation(db.Model):
         default=utc_now,
         server_default=db.func.current_timestamp(),
     )
+    reminder_sent_at = db.Column(db.DateTime, nullable=True)
 
     __table_args__ = (
         Index(
@@ -330,6 +338,45 @@ class Notification(db.Model):
 
     def __repr__(self):
         return f"<Notification {self.id}: {self.title}>"
+
+
+class PushSubscription(db.Model):
+    __tablename__ = "push_subscription"
+    __table_args__ = (
+        UniqueConstraint(
+            "profile_id",
+            "endpoint",
+            name="push_subscription_profile_endpoint_unique",
+        ),
+    )
+
+    id = db.Column(BIGINT_ID, primary_key=True)
+    profile_id = db.Column(
+        BIGINT_ID,
+        db.ForeignKey("profile.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    endpoint = db.Column(db.Text, nullable=False)
+    p256dh = db.Column(db.String(255), nullable=False)
+    auth = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=db.func.current_timestamp(),
+    )
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+        server_default=db.func.current_timestamp(),
+    )
+
+    profile = db.relationship("Profile", back_populates="push_subscriptions")
+
+    def __repr__(self):
+        return f"<PushSubscription {self.id}: profile={self.profile_id}>"
 
 
 class PasswordReset(db.Model):

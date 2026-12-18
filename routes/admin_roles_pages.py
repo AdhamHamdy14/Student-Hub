@@ -11,6 +11,7 @@ from models import (
     LostAndFound,
     Notification,
     PasswordReset,
+    PushSubscription,
     Profile,
     SavedItem,
     StarredEvent,
@@ -80,6 +81,7 @@ def delete_account(profile_id):
         LostAndFound,
         Notification,
         PasswordReset,
+        PushSubscription,
         StarredEvent,
         UsedItem,
     ):

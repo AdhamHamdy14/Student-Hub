@@ -164,7 +164,7 @@
   min-width: 0;
   padding: 18px 20px;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(140px, 0.7fr) auto;
+  grid-template-columns: minmax(0, 1.25fr) minmax(140px, 0.7fr) 162px;
   align-items: center;
   gap: 20px;
   background: #fff;
@@ -250,6 +250,7 @@
 .role-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 

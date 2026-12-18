@@ -20,7 +20,9 @@ def csrf_protect(view):
             return view(*args, **kwargs)
 
         expected = session.get("_csrf_token")
-        submitted = request.form.get("_csrf_token")
+        submitted = request.form.get("_csrf_token") or request.headers.get(
+            "X-CSRF-Token"
+        )
         if (
             not isinstance(expected, str)
             or not isinstance(submitted, str)

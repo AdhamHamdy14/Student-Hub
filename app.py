@@ -6,7 +6,17 @@ from hmac import compare_digest
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, flash, g, redirect, render_template, request, session, url_for
+from flask import (
+    Flask,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
 from flask_migrate import Migrate
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -19,7 +29,9 @@ from routes.events_pages import events_pages
 from routes.home_pages import home_pages
 from routes.labs_pages import labs_pages
 from routes.lost_found_pages import lost_found_pages
+from routes.notifications_pages import notifications_pages
 from routes.profile_pages import profile_pages
+from routes.reminders_pages import reminders_pages
 from routes.used_items_pages import used_items_pages
 from services.csrf import csrf_token
 from services.roles import ADMIN_ROLE, EVENT_MANAGER_ROLE, role_label
@@ -36,6 +48,10 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=1)
 app.config["SESSION_REFRESH_EACH_REQUEST"] = True
 app.config["MAIL_EMAIL"] = os.getenv("MAIL_EMAIL")
 app.config["MAIL_APP_PASSWORD"] = os.getenv("MAIL_APP_PASSWORD")
+app.config["VAPID_PUBLIC_KEY"] = os.getenv("VAPID_PUBLIC_KEY")
+app.config["VAPID_PRIVATE_KEY"] = os.getenv("VAPID_PRIVATE_KEY")
+app.config["VAPID_CLAIMS_EMAIL"] = os.getenv("VAPID_CLAIMS_EMAIL")
+app.config["CRON_SECRET"] = os.getenv("CRON_SECRET")
 database_url = os.getenv("DATABASE_URL")
 if database_url and database_url.startswith("postgresql://"):
     database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
@@ -66,6 +82,8 @@ app.register_blueprint(event_management_pages)
 app.register_blueprint(home_pages)
 app.register_blueprint(lost_found_pages)
 app.register_blueprint(used_items_pages)
+app.register_blueprint(notifications_pages)
+app.register_blueprint(reminders_pages)
 
 
 @app.url_defaults
@@ -115,7 +133,7 @@ def inject_template_helpers():
 @app.before_request
 def load_current_user():
     g.current_user = None
-    if request.endpoint == "static":
+    if request.endpoint in {"static", "service_worker"}:
         return
 
     profile_id = session.get("profile_id")
@@ -160,6 +178,11 @@ def load_current_user():
 
 @app.after_request
 def prevent_authenticated_page_caching(response):
+    if request.endpoint == "service_worker":
+        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Service-Worker-Allowed"] = "/"
+        return response
+
     static_filename = (
         request.view_args.get("filename", "")
         if request.view_args
@@ -188,6 +211,11 @@ def index():
     if getattr(g, "current_user", None):
         return redirect(url_for("home"))
     return redirect(url_for("auth_pages.login"))
+
+
+@app.route("/sw.js")
+def service_worker():
+    return send_from_directory(app.static_folder, "sw.js")
 
 
 app.add_url_rule("/home", endpoint="home", view_func=app.view_functions["home_pages.home"])

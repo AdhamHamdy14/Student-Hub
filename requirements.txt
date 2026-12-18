@@ -3,3 +3,5 @@ Flask-Migrate>=4.0
 Flask-SQLAlchemy>=3.1
 psycopg[binary]>=3.1
 python-dotenv>=1.0
+pywebpush>=2.0
+cloudinary>=1.41

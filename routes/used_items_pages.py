@@ -1,4 +1,3 @@
-import os
 import re
 from decimal import Decimal, InvalidOperation
 from hmac import compare_digest
@@ -19,7 +18,12 @@ from sqlalchemy import or_
 from models import SavedItem, UsedItem, db
 from services.csrf import csrf_token
 from services.roles import ADMIN_ROLE
-from services.uploads import ImageUploadError, InvalidImageError, save_image
+from services.image_storage import (
+    ImageUploadError,
+    InvalidImageError,
+    delete_image,
+    save_image,
+)
 
 used_items_pages = Blueprint("used_items_pages", __name__)
 
@@ -106,14 +110,7 @@ def _save_uploaded_photo(file_storage) -> str | None:
 
 
 def _delete_local_photo(image_url: str | None):
-    if not image_url or not image_url.startswith("uploads/used_items/"):
-        return
-    full_path = os.path.join(current_app.static_folder, image_url.replace("/", os.sep))
-    if os.path.isfile(full_path):
-        try:
-            os.remove(full_path)
-        except OSError:
-            pass
+    delete_image(image_url)
 
 
 def _parse_price(raw_price: str) -> Decimal | None:
@@ -474,7 +471,7 @@ def edit_item(item_id: int):
                 flash(f"{exc} The existing image will be kept.", "error")
                 new_image_url = None
             if new_image_url:
-                _delete_local_photo(item.image_url)
+                old_image_url = item.image_url
                 item.image_url = new_image_url
 
         item.listing_type = listing_type
@@ -488,6 +485,8 @@ def edit_item(item_id: int):
         item.is_anonymous = is_anonymous
 
         db.session.commit()
+        if photo_file and photo_file.filename and new_image_url:
+            _delete_local_photo(old_image_url)
         flash("Listing updated successfully.", "success")
         return redirect(url_for("used_items_pages.item_details", item_id=item.id))
 
@@ -514,9 +513,10 @@ def delete_item(item_id: int):
         abort(403)
 
     SavedItem.query.filter_by(used_item_id=item.id).delete()
-    _delete_local_photo(item.image_url)
+    image_url = item.image_url
     db.session.delete(item)
     db.session.commit()
+    _delete_local_photo(image_url)
 
     flash("Listing deleted permanently.", "success")
     return redirect(url_for("used_items_pages.used_items"))
@@ -534,7 +534,7 @@ def mark_sold(item_id: int):
         abort(403)
 
     SavedItem.query.filter_by(used_item_id=item.id).delete()
-    _delete_local_photo(item.image_url)
+    image_url = item.image_url
     db.session.delete(item)
     db.session.commit()
 

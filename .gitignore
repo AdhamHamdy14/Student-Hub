@@ -11,3 +11,4 @@ venv/
 .venv/
 seed.py
 WORK_REPORT.md
+generate_vapid_keys.py

@@ -30,7 +30,7 @@
         {% if profile.profile_image_url %}
           <img
             class="preview"
-            src="{{ url_for('profile_pages.photo', filename=profile.profile_image_url) }}"
+            src="{{ image_source(profile.profile_image_url) }}"
             alt="Profile photo"
           >
         {% else %}
@@ -139,6 +139,23 @@
         <button type="submit" class="btn-primary btn-primary--lg">Update Password</button>
       </div>
     </form>
+
+    <section
+      class="card panel notifications"
+      id="push-notifications"
+      data-vapid-public-key="{{ vapid_public_key or '' }}"
+      data-csrf="{{ csrf_token() }}"
+      data-subscribe-url="{{ url_for('notifications_pages.subscribe') }}"
+      data-unsubscribe-url="{{ url_for('notifications_pages.unsubscribe') }}"
+      aria-labelledby="notifications-title"
+    >
+      <h2 id="notifications-title">Browser Notifications</h2>
+      <p class="lead">Get native push alerts for new Student Hub notifications, even when the site is closed.</p>
+      <div class="notification-actions">
+        <button type="button" class="btn-primary" id="push-toggle" disabled>Checking notifications...</button>
+        <p id="push-status" role="status" aria-live="polite">Checking browser support...</p>
+      </div>
+    </section>
   </div>
 </section>
 {% endblock %}

@@ -6,9 +6,11 @@ from sqlalchemy.exc import IntegrityError
 
 from models import Lab, LabReservation, LabSlot, Profile, db
 from services.csrf import csrf_protect
+from services.notifications import create_student_notification
 from services.roles import (
     ADMIN_ROLE,
     TA_DEPARTMENTS,
+    STUDENT_ROLE,
     can_manage_lab,
     ta_department_for_role,
 )
@@ -279,7 +281,7 @@ def labs():
 
 
 def _require_student_reservation_access():
-    if g.current_user.role == ADMIN_ROLE or ta_department_for_role(g.current_user.role):
+    if g.current_user.role != STUDENT_ROLE:
         abort(403)
 
 
@@ -655,6 +657,13 @@ def _reserve_slot(lab_id, slot_id):
         flash("Unable to reserve this slot. Please try again.", "error")
         return redirect(url_for("labs_pages.book_lab", lab_id=lab.id))
 
+    create_student_notification(
+        g.current_user,
+        "Lab reservation confirmed",
+        f"Your reservation for {lab.name} on {slot.date} at {slot.start_time.strftime('%H:%M')} is confirmed.",
+        url_for("labs_pages.my_lab_bookings"),
+    )
+
     return redirect(
         url_for("labs_pages.lab_reservation_confirmed", reservation_id=reservation.id)
     )
@@ -684,5 +693,11 @@ def cancel_slot_reservation(lab_id, slot_id):
 
     reservation.status = "cancelled"
     db.session.commit()
+    create_student_notification(
+        g.current_user,
+        "Lab reservation cancelled",
+        f"Your reservation for {lab.name} on {slot.date} at {slot.start_time.strftime('%H:%M')} was cancelled.",
+        url_for("labs_pages.my_lab_bookings"),
+    )
     flash("Lab reservation cancelled.", "success")
     return redirect(url_for("labs_pages.book_lab", lab_id=lab.id))

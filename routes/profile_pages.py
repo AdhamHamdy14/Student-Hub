@@ -1,5 +1,4 @@
 import re
-import secrets
 from pathlib import Path
 
 from flask import (
@@ -20,6 +19,12 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from models import Profile, db
 from services.csrf import csrf_protect
+from services.image_storage import (
+    ImageUploadError,
+    InvalidImageError,
+    delete_image,
+    save_image,
+)
 from services.passwords import password_meets_policy
 
 profile_pages = Blueprint("profile_pages", __name__, url_prefix="/profile")
@@ -52,21 +57,17 @@ def _stored_photo_path(filename):
     return _upload_folder() / filename
 
 
-def _remove_stored_photo(filename):
-    path = _stored_photo_path(filename)
-    if path is None:
-        return True
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        current_app.logger.exception("Unable to remove a profile photo.")
-        return False
-    return True
+def _remove_stored_photo(image_url):
+    return delete_image(image_url, local_folder=_upload_folder())
 
 
 @profile_pages.get("/")
 def index():
-    return render_template("profile/profile.html", profile=g.current_user)
+    return render_template(
+        "profile/profile.html",
+        profile=g.current_user,
+        vapid_public_key=current_app.config.get("VAPID_PUBLIC_KEY"),
+    )
 
 
 @profile_pages.post("/update")
@@ -218,32 +219,33 @@ def update_photo():
         flash("Profile photos must be 2MB or smaller.", "error")
         return redirect(url_for("profile_pages.index"))
     if photo_data.startswith(PNG_SIGNATURE):
-        extension = "png"
+        pass
     elif photo_data.startswith(JPEG_SIGNATURE):
-        extension = "jpg"
+        pass
     else:
         flash("Choose a valid JPG or PNG photo.", "error")
         return redirect(url_for("profile_pages.index"))
 
-    filename = f"profile_{profile.id}_{secrets.token_hex(16)}.{extension}"
-    upload_folder = _upload_folder()
-    destination = upload_folder / filename
     try:
-        upload_folder.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(photo_data)
-    except OSError:
+        image_url = save_image(
+            photo,
+            "profiles",
+            local_folder=_upload_folder(),
+            local_prefix=f"profile_{profile.id}_",
+        )
+    except (InvalidImageError, ImageUploadError):
         current_app.logger.exception("Unable to store a profile photo.")
         flash("Unable to save the profile photo. Please try again.", "error")
         return redirect(url_for("profile_pages.index"))
 
-    profile.profile_image_url = filename
+    profile.profile_image_url = image_url
     try:
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
         try:
-            destination.unlink(missing_ok=True)
-        except OSError:
+            delete_image(image_url, local_folder=_upload_folder())
+        except Exception:
             current_app.logger.exception("Unable to clean up an unsaved profile photo.")
         current_app.logger.exception("Unable to update a profile photo.")
         flash("Unable to save the profile photo. Please try again.", "error")

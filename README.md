@@ -48,10 +48,37 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 Put the generated value in `.env` as `SECRET_KEY=<generated-value>`. Keep it
 private and stable across deployments; changing it signs out existing sessions.
 
-For image uploads, configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and
-optionally `SUPABASE_STORAGE_BUCKET` (defaults to `student-hub`) in production.
-The configured bucket should allow public reads. Local development can fall back
-to the project static upload folders when Supabase Storage is not configured.
+For free Web Push notifications, generate a VAPID key pair once with:
+
+```powershell
+python generate_vapid_keys.py
+```
+
+Add the printed `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and
+`VAPID_CLAIMS_EMAIL` values to the ignored `.env` file. Keep the private key
+secret and stable across deployments. `VAPID_CLAIMS_EMAIL` should be an email
+address that identifies your service. The public key is exposed to browsers,
+but the private key must never be committed or shared.
+
+For scheduled 24-hour event and lab reminders, set `CRON_SECRET` in `.env` to a
+strong random value. Generate it with:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+The `vercel.json` cron runs `POST /api/cron/send-reminders` hourly and sends the
+configured secret as a Bearer token. On Vercel, add the same `CRON_SECRET`
+environment variable to the project. For an external scheduler, send the same
+Bearer token to the endpoint over HTTPS.
+
+For image uploads, configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+and `CLOUDINARY_API_SECRET` from your Cloudinary dashboard. Images are stored
+in `student-hub/profiles`, `student-hub/lost-found`, and
+`student-hub/used-items` folders with automatic quality and format optimization.
+When all three variables are missing, local development falls back to local
+filesystem storage. Production serverless environments require Cloudinary
+credentials because their filesystem is read-only.
 
 For student sign-up verification and password-reset emails, set `MAIL_EMAIL` to
 a Gmail or Outlook sender account and `MAIL_APP_PASSWORD` to that account's app

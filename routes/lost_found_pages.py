@@ -1,4 +1,3 @@
-import os
 import re
 from datetime import datetime, timezone
 from hmac import compare_digest
@@ -18,8 +17,14 @@ from flask import (
 from sqlalchemy import or_
 from models import LostAndFound, Notification, db
 from services.csrf import csrf_token
+from services.push_notifications import send_push_notification
 from services.roles import ADMIN_ROLE
-from services.uploads import ImageUploadError, InvalidImageError, save_image
+from services.image_storage import (
+    ImageUploadError,
+    InvalidImageError,
+    delete_image,
+    save_image,
+)
 
 lost_found_pages = Blueprint("lost_found_pages", __name__)
 
@@ -127,14 +132,7 @@ def _save_uploaded_photo(file_storage) -> str | None:
 
 
 def _delete_local_photo(image_url: str | None):
-    if not image_url or not image_url.startswith("uploads/lost_found/"):
-        return
-    full_path = os.path.join(current_app.static_folder, image_url.replace("/", os.sep))
-    if os.path.isfile(full_path):
-        try:
-            os.remove(full_path)
-        except OSError:
-            pass
+    delete_image(image_url)
 
 
 def _tokenize(text_val: str) -> set[str]:
@@ -176,39 +174,48 @@ def _find_similar_items(item: LostAndFound, limit: int = 4) -> list[LostAndFound
 
 def _notify_matching_users(new_item: LostAndFound):
     matches = _find_similar_items(new_item, limit=5)
+    created_notifications = []
     for match in matches:
         if new_item.type == "lost":
-            db.session.add(
-                Notification(
-                    profile_id=new_item.profile_id,
-                    title="Possible Found Match",
-                    description=f"A Found item '{match.item_name}' ({match.location or 'Campus'}) matches your lost '{new_item.item_name}'.",
-                )
-            )
-            db.session.add(
-                Notification(
-                    profile_id=match.profile_id,
-                    title="Someone Lost a Similar Item",
-                    description=f"A student reported losing '{new_item.item_name}', similar to the '{match.item_name}' you found.",
-                )
+            created_notifications.extend(
+                [
+                    Notification(
+                        profile_id=new_item.profile_id,
+                        title="Possible Found Match",
+                        description=f"A Found item '{match.item_name}' ({match.location or 'Campus'}) matches your lost '{new_item.item_name}'.",
+                    ),
+                    Notification(
+                        profile_id=match.profile_id,
+                        title="Someone Lost a Similar Item",
+                        description=f"A student reported losing '{new_item.item_name}', similar to the '{match.item_name}' you found.",
+                    ),
+                ]
             )
         else:
-            db.session.add(
-                Notification(
-                    profile_id=new_item.profile_id,
-                    title="Matching Lost Report",
-                    description=f"A student reported losing '{match.item_name}' ({match.location or 'Campus'}), matching your found '{new_item.item_name}'.",
-                )
+            created_notifications.extend(
+                [
+                    Notification(
+                        profile_id=new_item.profile_id,
+                        title="Matching Lost Report",
+                        description=f"A student reported losing '{match.item_name}' ({match.location or 'Campus'}), matching your found '{new_item.item_name}'.",
+                    ),
+                    Notification(
+                        profile_id=match.profile_id,
+                        title="Similar Item Just Found!",
+                        description=f"Someone found '{new_item.item_name}' near {new_item.location or 'Campus'}, matching your lost '{match.item_name}'.",
+                    ),
+                ]
             )
-            db.session.add(
-                Notification(
-                    profile_id=match.profile_id,
-                    title="Similar Item Just Found!",
-                    description=f"Someone found '{new_item.item_name}' near {new_item.location or 'Campus'}, matching your lost '{match.item_name}'.",
-                )
-            )
+    db.session.add_all(created_notifications)
     if matches:
         db.session.commit()
+        for notification in created_notifications:
+            send_push_notification(
+                notification.profile_id,
+                notification.title,
+                notification.description,
+                url_for("lost_found_pages.lost_found"),
+            )
 
 
 @lost_found_pages.before_request
@@ -495,7 +502,7 @@ def edit_item(item_id: int):
                 flash(f"{exc} The existing image will be kept.", "error")
                 new_image_url = None
             if new_image_url:
-                _delete_local_photo(item.image_url)
+                old_image_url = item.image_url
                 item.image_url = new_image_url
 
         item.item_name = item_name
@@ -506,6 +513,8 @@ def edit_item(item_id: int):
         item.is_anonymous = is_anonymous
 
         db.session.commit()
+        if photo_file and photo_file.filename and new_image_url:
+            _delete_local_photo(old_image_url)
         flash("Report updated successfully.", "success")
         return redirect(url_for("lost_found_pages.item_details", item_id=item.id))
 
@@ -530,9 +539,10 @@ def delete_item(item_id: int):
     if item.profile_id != g.current_user.id and not _is_admin(g.current_user):
         abort(403)
 
-    _delete_local_photo(item.image_url)
+    image_url = item.image_url
     db.session.delete(item)
     db.session.commit()
+    _delete_local_photo(image_url)
 
     flash("Post deleted permanently.", "success")
     return redirect(url_for("lost_found_pages.lost_found"))
@@ -549,9 +559,10 @@ def mark_returned(item_id: int):
     if item.profile_id != g.current_user.id:
         abort(403)
 
-    _delete_local_photo(item.image_url)
+    image_url = item.image_url
     db.session.delete(item)
     db.session.commit()
+    _delete_local_photo(image_url)
 
     flash("Item marked as returned to its original owner and removed from the database.", "success")
     return redirect(url_for("lost_found_pages.lost_found"))
