@@ -158,6 +158,21 @@
     </section>
   </div>
 </section>
+<div class="photo-crop-modal" id="photo-crop-modal" role="dialog" aria-modal="true" aria-labelledby="photo-crop-title" hidden>
+  <div class="photo-crop-card">
+    <h2 id="photo-crop-title">Adjust Profile Photo</h2>
+    <p>Drag to reposition and zoom to frame your photo.</p>
+    <canvas id="photo-crop-canvas" width="360" height="360" aria-label="Circular profile photo crop preview"></canvas>
+    <label class="photo-crop-zoom" for="photo-crop-zoom">
+      <span>Zoom</span>
+      <input id="photo-crop-zoom" type="range" min="1" max="3" step="0.01" value="1">
+    </label>
+    <div class="photo-crop-actions">
+      <button type="button" class="photo-crop-cancel" id="photo-crop-cancel">Cancel</button>
+      <button type="button" class="photo-crop-save" id="photo-crop-save">Save / Upload Photo</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
