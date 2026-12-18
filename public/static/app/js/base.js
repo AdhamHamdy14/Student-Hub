@@ -39,6 +39,35 @@ function initializeMobileNavigation() {
 
 document.addEventListener("DOMContentLoaded", initializeMobileNavigation);
 
+function initializeMobileNotifications() {
+  const menu = document.querySelector(".mobile-notification-menu");
+  const toggle = menu?.querySelector(".mobile-notification-toggle");
+  const popover = menu?.querySelector(".mobile-notification-popover");
+  if (!menu || !toggle || !popover) return;
+
+  const setOpen = (open, returnFocus = false) => {
+    popover.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (returnFocus) toggle.focus();
+  };
+
+  toggle.addEventListener("click", () => {
+    setOpen(toggle.getAttribute("aria-expanded") !== "true");
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!menu.contains(event.target)) setOpen(false);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+      setOpen(false, true);
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", initializeMobileNotifications);
+
 function initializeConfirmationModal() {
   const modal = document.getElementById("confirmation-modal");
   const title = document.getElementById("confirmation-title");

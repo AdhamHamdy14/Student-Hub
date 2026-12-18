@@ -133,6 +133,114 @@ svg {
   display: none;
 }
 
+.mobile-notification-menu {
+  display: none;
+  position: relative;
+  margin-left: auto;
+}
+
+.mobile-notification-toggle {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.mobile-notification-toggle svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mobile-notification-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.mobile-notification-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 36px rgba(17, 24, 39, 0.18);
+  z-index: 1040;
+}
+
+.mobile-notification-header {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mobile-notification-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.mobile-notification-item {
+  display: block;
+  padding: 11px 14px;
+  border-bottom: 1px solid #f3f4f6;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.mobile-notification-item.is-read {
+  background: #f9fafb;
+  color: var(--muted);
+}
+
+.mobile-notification-item strong,
+.mobile-notification-item span {
+  display: block;
+}
+
+.mobile-notification-item strong {
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+
+.mobile-notification-item span {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mobile-notification-empty {
+  padding: 18px 14px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+.mobile-notification-view-all {
+  display: block;
+  padding: 12px;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
 .nav-link {
   font-size: 15px;
   font-weight: 500;
@@ -645,6 +753,10 @@ svg {
     justify-content: center;
     gap: 5px;
     cursor: pointer;
+  }
+
+  .mobile-notification-menu {
+    display: block;
   }
 
   .mobile-menu-toggle span {

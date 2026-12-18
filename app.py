@@ -13,7 +13,7 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_from_directory,
+    send_file,
     session,
     url_for,
 )
@@ -21,7 +21,7 @@ from flask_migrate import Migrate
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
-from models import Profile, db
+from models import Notification, Profile, db
 from routes.admin_roles_pages import admin_roles_pages
 from routes.auth_pages import auth_pages
 from routes.event_management_pages import event_management_pages
@@ -121,12 +121,37 @@ def inject_template_helpers():
             return image_url
         return url_for("static", filename=image_url) if image_url else ""
 
+    mobile_notifications = []
+    unread_notification_count = 0
+    if getattr(g, "current_user", None):
+        recent_notifications = (
+            Notification.query.filter_by(profile_id=g.current_user.id)
+            .order_by(Notification.created_at.desc())
+            .limit(5)
+            .all()
+        )
+        mobile_notifications = [
+            {
+                "title": notification.title,
+                "description": notification.description,
+                "url": notification.url,
+                "is_read": notification.is_read,
+                "created_at": notification.created_at,
+            }
+            for notification in recent_notifications
+        ]
+        unread_notification_count = sum(
+            1 for notification in recent_notifications if not notification.is_read
+        )
+
     return {
         "csrf_token": csrf_token,
         "role_label": role_label,
         "admin_role": ADMIN_ROLE,
         "event_manager_role": EVENT_MANAGER_ROLE,
         "image_source": image_source,
+        "mobile_notifications": mobile_notifications,
+        "unread_notification_count": unread_notification_count,
     }
 
 
@@ -215,7 +240,13 @@ def index():
 
 @app.route("/sw.js")
 def service_worker():
-    return send_from_directory(app.static_folder, "sw.js")
+    response = send_file(
+        Path(app.root_path) / "public" / "sw.js",
+        mimetype="application/javascript",
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
 
 
 app.add_url_rule("/home", endpoint="home", view_func=app.view_functions["home_pages.home"])
