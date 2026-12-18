@@ -4,7 +4,7 @@
 {% block body_class %}events-admin{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events-admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events-admin.css') }}?v={{ asset_version }}">
 {% endblock %}
 
 {% block content %}
@@ -153,6 +153,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{{ url_for('static', filename='app/js/event-category-combobox.js') }}" defer></script>
-<script src="{{ url_for('static', filename='app/js/event-registration-dropdown.js') }}" defer></script>
+<script src="{{ url_for('static', filename='app/js/event-category-combobox.js') }}?v={{ asset_version }}" defer></script>
+<script src="{{ url_for('static', filename='app/js/event-registration-dropdown.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}

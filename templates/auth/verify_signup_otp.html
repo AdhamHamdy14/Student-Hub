@@ -4,7 +4,7 @@
 {% block card_attrs %}aria-labelledby="title"{% endblock %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/reset.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/reset.css') }}?v={{ asset_version }}">
 {% endblock %}
 
 {% block auth_content %}

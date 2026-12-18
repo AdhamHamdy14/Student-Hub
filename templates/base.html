@@ -15,10 +15,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/base.css', v='20261218-header-layout-css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/base.css') }}?v={{ asset_version }}">
   {% block extra_head %}{% endblock %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/workspace.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/sidebar-drawer.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/workspace.css') }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/sidebar-drawer.css') }}?v={{ asset_version }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <svg width="0" height="0" style="position:absolute">
@@ -113,7 +113,7 @@
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" defer></script>
-  <script src="{{ url_for('static', filename='app/js/base.js', v='20261218-header-layout-js') }}" defer></script>
+  <script src="{{ url_for('static', filename='app/js/base.js') }}?v={{ asset_version }}" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -4,8 +4,8 @@
 {% block body_class %}events-student{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events.css') }}">
-<script src="{{ url_for('static', filename='app/js/events.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/events.css') }}?v={{ asset_version }}">
+<script src="{{ url_for('static', filename='app/js/events.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}
 
 {% block content %}

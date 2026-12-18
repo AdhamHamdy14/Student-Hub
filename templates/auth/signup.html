@@ -3,7 +3,7 @@
 {% block title %}Sign up – Student Hub{% endblock %}
 {% block card_attrs %}aria-labelledby="signup-title"{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/login.css') }}?v={{ asset_version }}">
 {% endblock %}
 
 {% block auth_content %}

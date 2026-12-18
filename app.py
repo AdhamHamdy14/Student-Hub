@@ -1,9 +1,7 @@
 import os
 import time
 from datetime import timedelta
-from hashlib import sha256
 from hmac import compare_digest
-from pathlib import Path
 
 from dotenv import load_dotenv
 from flask import (
@@ -39,7 +37,6 @@ from services.roles import ADMIN_ROLE, EVENT_MANAGER_ROLE, role_label
 load_dotenv()
 
 app = Flask(__name__, static_folder="public/static", static_url_path="/static")
-STATIC_ASSET_CACHE_AGE = 356 * 24 * 60 * 60
 secret_key = os.getenv("SECRET_KEY")
 if not secret_key:
     raise RuntimeError("SECRET_KEY must be configured with a strong random value.")
@@ -52,6 +49,10 @@ app.config["VAPID_PUBLIC_KEY"] = os.getenv("VAPID_PUBLIC_KEY")
 app.config["VAPID_PRIVATE_KEY"] = os.getenv("VAPID_PRIVATE_KEY")
 app.config["VAPID_CLAIMS_EMAIL"] = os.getenv("VAPID_CLAIMS_EMAIL")
 app.config["CRON_SECRET"] = os.getenv("CRON_SECRET")
+ASSET_VERSION = os.getenv("ASSET_VERSION") or os.getenv(
+    "VERCEL_GIT_COMMIT_SHA",
+    "dev",
+)[:7]
 database_url = os.getenv("DATABASE_URL")
 if database_url and database_url.startswith("postgresql://"):
     database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
@@ -86,30 +87,6 @@ app.register_blueprint(notifications_pages)
 app.register_blueprint(reminders_pages)
 
 
-@app.url_defaults
-def version_static_assets(endpoint, values):
-    if endpoint != "static":
-        return
-
-    filename = values.get("filename")
-    if not isinstance(filename, str):
-        return
-
-    relative_path = Path(filename)
-    if (
-        relative_path.suffix.lower() not in {".css", ".js"}
-        or relative_path.parts[:2] not in {("app", "css"), ("app", "js")}
-    ):
-        return
-
-    static_root = Path(app.static_folder).resolve()
-    asset_path = (static_root / relative_path).resolve()
-    if not asset_path.is_relative_to(static_root) or not asset_path.is_file():
-        return
-
-    values.setdefault("v", sha256(asset_path.read_bytes()).hexdigest()[:16])
-
-
 app.add_url_rule("/used-items", endpoint="used_items", view_func=app.view_functions["used_items_pages.used_items"])
 
 app.add_url_rule("/lost-found", endpoint="lost_found", view_func=app.view_functions["lost_found_pages.lost_found"])
@@ -127,6 +104,7 @@ def inject_template_helpers():
         "admin_role": ADMIN_ROLE,
         "event_manager_role": EVENT_MANAGER_ROLE,
         "image_source": image_source,
+        "asset_version": ASSET_VERSION,
     }
 
 
@@ -194,10 +172,8 @@ def prevent_authenticated_page_caching(response):
         and isinstance(static_filename, str)
         and static_filename.lower().endswith((".css", ".js"))
     ):
-        response.headers["Cache-Control"] = (
-            f"public, max-age={STATIC_ASSET_CACHE_AGE}, immutable"
-        )
-    elif getattr(g, "current_user", None) is not None:
+        response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+    elif response.mimetype == "text/html":
         response.headers["Cache-Control"] = (
             "private, no-store, no-cache, must-revalidate"
         )

@@ -3,8 +3,8 @@
 {% block title %}Student Hub - Lost &amp; Found{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='app/css/lost_found.css') }}">
-<script src="{{ url_for('static', filename='app/js/lost_found.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/lost_found.css') }}?v={{ asset_version }}">
+<script src="{{ url_for('static', filename='app/js/lost_found.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}
 
 {% block content %}

@@ -2,7 +2,6 @@ import os
 import time
 import unittest
 from datetime import date, datetime, time as time_of_day, timedelta
-from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,7 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
 os.environ["DATABASE_URL"] = "sqlite://"
 
-from app import app
+from app import ASSET_VERSION, app
 from models import (
     Event,
     EventReservation,
@@ -669,23 +668,22 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b"body.labs-admin", response.data)
         response.close()
 
-    def test_css_and_javascript_assets_are_versioned_and_long_lived(self):
+    def test_css_and_javascript_assets_are_versioned_and_revalidated(self):
         client = app.test_client()
         login_page = client.get("/login")
-        static_root = Path(__file__).resolve().parents[1] / "public" / "static"
+        self.assertIn("no-store", login_page.headers["Cache-Control"])
 
         for asset_path in ("app/css/login.css", "app/js/login.js"):
-            version = sha256((static_root / asset_path).read_bytes()).hexdigest()[:16]
-            asset_url = f"/static/{asset_path}?v={version}"
+            asset_url = f"/static/{asset_path}?v={ASSET_VERSION}"
             self.assertIn(asset_url.encode(), login_page.data)
 
             asset_response = client.get(asset_url)
             self.assertEqual(asset_response.status_code, 200)
+            self.assertIn("max-age=0", asset_response.headers["Cache-Control"])
             self.assertIn(
-                "max-age=30758400",
+                "must-revalidate",
                 asset_response.headers["Cache-Control"],
             )
-            self.assertIn("immutable", asset_response.headers["Cache-Control"])
             asset_response.close()
 
         login_page.close()
@@ -754,6 +752,13 @@ class AuthenticationSessionTests(unittest.TestCase):
         self.assertIn(b"sidebar-drawer-toolbar", drawer_css.data)
         self.assertIn(b"sidebar-drawer-backdrop", drawer_css.data)
         self.assertIn(b"transform: translateX", drawer_css.data)
+        self.assertIn(b"background-color: #ffffff;", drawer_css.data)
+        self.assertIn(b"height: 100dvh;", drawer_css.data)
+        self.assertIn(b"color: #64748b;", drawer_css.data)
+        self.assertIn(b"color: #1e293b;", drawer_css.data)
+        self.assertIn(b"color: #1d4ed8;", drawer_css.data)
+        self.assertIn(b"background-color: #eff6ff;", drawer_css.data)
+        self.assertIn(b"color: #334155;", drawer_css.data)
         self.assertIn(b".btn-post-sidebar", drawer_css.data)
         self.assertIn(b"background-color: #1d4ed8;", drawer_css.data)
         self.assertIn(b"color: #ffffff;", drawer_css.data)

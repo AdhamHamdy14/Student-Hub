@@ -3,8 +3,8 @@
 {% block title %}Student Hub - Used Items{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='app/css/used_items.css') }}">
-<script src="{{ url_for('static', filename='app/js/used_items.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/used_items.css') }}?v={{ asset_version }}">
+<script src="{{ url_for('static', filename='app/js/used_items.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}
 
 {% block content %}

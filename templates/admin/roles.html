@@ -3,7 +3,7 @@
 {% block title %}Manage Roles - Student Hub{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='app/css/admin-roles.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/admin-roles.css') }}?v={{ asset_version }}">
 {% endblock %}
 
 {% block content %}
@@ -225,5 +225,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{{ url_for('static', filename='app/js/admin-roles.js') }}" defer></script>
+<script src="{{ url_for('static', filename='app/js/admin-roles.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}

@@ -4,8 +4,8 @@
 {% block body_class %}labs-admin{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-admin.css') }}">
-<script src="{{ url_for('static', filename='app/js/labs.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='app/css/labs-admin.css') }}?v={{ asset_version }}">
+<script src="{{ url_for('static', filename='app/js/labs.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}
 
 {% block content %}

@@ -3,7 +3,7 @@
 {% block title %}Log in – Student Hub{% endblock %}
 {% block card_attrs %}aria-labelledby="login-title"{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/css/login.css') }}?v={{ asset_version }}">
 {% endblock %}
 
 {% block auth_content %}
@@ -53,5 +53,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="{{ url_for('static', filename='app/js/login.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='app/js/login.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}
